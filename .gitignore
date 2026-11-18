@@ -1,0 +1,15 @@
+node_modules/
+dist/
+scratch/
+shots/
+runs/
+releases/
+results/
+.claude/
+*.key
+*.pem
+_site/
+Paper/
+.venv/
+_website/
+__pycache__/

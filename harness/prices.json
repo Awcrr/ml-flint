@@ -1,0 +1,106 @@
+{
+  "source": "Each model's price per token, under its id in models.ts",
+  "fetched": "2026-10-05",
+  "units": "USD per token, unless the key names another unit: grounding_cost per grounded prompt",
+  "models": {
+    "claude-opus-5-5": {
+      "input_token_cost": 0.000004,
+      "output_token_cost": 0.00002,
+      "cache_write_5m_token_cost": 0.000005,
+      "cache_write_1h_token_cost": 0.000008,
+      "cache_read_token_cost": 0.0000002,
+      "batch_input_token_cost": 0.000002,
+      "batch_output_token_cost": 0.00001
+    },
+    "claude-opus-5": {
+      "input_token_cost": 0.000005,
+      "output_token_cost": 0.000025,
+      "cache_write_5m_token_cost": 0.00000625,
+      "cache_write_1h_token_cost": 0.00001,
+      "cache_read_token_cost": 0.0000005,
+      "batch_input_token_cost": 0.0000025,
+      "batch_output_token_cost": 0.0000125
+    },
+    "claude-opus-4-8": {
+      "input_token_cost": 0.000005,
+      "output_token_cost": 0.000025,
+      "cache_write_5m_token_cost": 0.00000625,
+      "cache_write_1h_token_cost": 0.00001,
+      "cache_read_token_cost": 0.0000005,
+      "batch_input_token_cost": 0.0000025,
+      "batch_output_token_cost": 0.0000125
+    },
+    "claude-opus-4-6": {
+      "input_token_cost": 0.000005,
+      "output_token_cost": 0.000025,
+      "cache_write_5m_token_cost": 0.00000625,
+      "cache_write_1h_token_cost": 0.00001,
+      "cache_read_token_cost": 0.0000005,
+      "batch_input_token_cost": 0.0000025,
+      "batch_output_token_cost": 0.0000125,
+      "batch_cache_read_token_cost": 0.00000017,
+      "batch_cache_write_5m_token_cost": 0.00000206,
+      "batch_cache_write_1h_token_cost": 0.0000033
+    },
+    "claude-sonnet-5-5": {
+      "input_token_cost": 0.000002,
+      "output_token_cost": 0.00001,
+      "cache_write_5m_token_cost": 0.0000025,
+      "cache_write_1h_token_cost": 0.000004,
+      "cache_read_token_cost": 0.0000002,
+      "batch_input_token_cost": 0.000001,
+      "batch_output_token_cost": 0.000005,
+      "batch_cache_read_token_cost": 0.0000001,
+      "batch_cache_write_5m_token_cost": 0.00000125,
+      "batch_cache_write_1h_token_cost": 0.000002
+    },
+    "gemini-4-argon": {
+      "input_token_cost": 0.000004,
+      "output_token_cost": 0.00002,
+      "cache_read_token_cost": 0.0000002,
+      "batch_input_token_cost": 0.000002,
+      "batch_output_token_cost": 0.00001,
+      "batch_cache_read_token_cost": 0.0000001,
+      "grounding_cost": 0.014
+    },
+    "gemini-3.8-flash": {
+      "input_token_cost": 0.0000015,
+      "output_token_cost": 0.0000075,
+      "cache_read_token_cost": 0.00000015,
+      "batch_input_token_cost": 0.00000075,
+      "batch_output_token_cost": 0.00000375,
+      "batch_cache_read_token_cost": 0.000000075,
+      "grounding_cost": 0.014
+    },
+    "gemini-3.7-flash": {
+      "input_token_cost": 0.0000015,
+      "output_token_cost": 0.0000075,
+      "cache_read_token_cost": 0.00000015,
+      "batch_input_token_cost": 0.00000075,
+      "batch_output_token_cost": 0.00000375,
+      "batch_cache_read_token_cost": 0.000000075,
+      "grounding_cost": 0.014
+    },
+    "gemini-3.6-flash": {
+      "input_token_cost": 0.0000015,
+      "output_token_cost": 0.0000075,
+      "cache_read_token_cost": 0.00000015,
+      "batch_input_token_cost": 0.00000075,
+      "batch_output_token_cost": 0.00000375,
+      "batch_cache_read_token_cost": 0.000000075,
+      "grounding_cost": 0.014
+    },
+    "qwen3.8-27b": {
+      "input_token_cost": 0.000000425,
+      "output_token_cost": 0.00000255,
+      "cache_read_token_cost": 0.000000085
+    },
+    "kimi-k3": {
+      "input_token_cost": 0,
+      "output_token_cost": 0,
+      "cache_write_5m_token_cost": 0,
+      "cache_write_1h_token_cost": 0,
+      "cache_read_token_cost": 0
+    }
+  }
+}

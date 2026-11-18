@@ -1,0 +1,229 @@
+<!doctype html>
+<!--
+  For licensing see accompanying LICENSE file.
+  Copyright (C) 2026 Apple Inc. All Rights Reserved.
+-->
+
+<!-- What the agent saw in a run: its frames, step by step, with the reasoning behind each reply. harness/frames.ts
+     serves it, with the run at /data and the frames it replays at /frames/; while the replay or the
+     run is still going, the page fetches /data again every second, and playing follows along to the newest frame. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run</title>
+<style>
+  :root { --ink: #2b2622; --muted: #7a7068; --line: #e2dcd4; --paper: #fbf9f6; --accent: #b5652b; --ok: #2f7d4f; --bad: #b23b3b; --run: #2b6cb0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, system-ui, sans-serif; color: var(--ink); background: #efebe5; height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  header { padding: 10px 16px; background: var(--paper); border-bottom: 1px solid var(--line); display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; }
+  header .meta { color: var(--muted); }
+  .pill { padding: 1px 8px; border-radius: 10px; color: white; font-weight: 600; font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; min-height: 0; }
+  #stage { padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  #frame { width: 100%; max-height: calc(100vh - 170px); object-fit: contain; background: #ddd6cc; border-radius: 6px; }
+  #controls { display: flex; gap: 6px; align-items: center; }
+  #controls button { font-size: 15px; width: 36px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); cursor: pointer; }
+  #controls select { height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); }
+  #scrub { flex: 1; }
+  #where { color: var(--muted); min-height: 1.4em; }
+  #where b { color: var(--ink); }
+  aside { border-left: 1px solid var(--line); background: var(--paper); overflow-y: auto; padding: 12px 16px 24px; }
+  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 6px; }
+  aside h2:first-child { margin-top: 0; }
+  .thinking { white-space: pre-wrap; font-style: italic; color: #4a423c; }
+  .said { white-space: pre-wrap; margin-top: 6px; }
+  .tokens { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; }
+  #action { min-height: 6.2em; }
+  .tok { font: 12px ui-monospace, Menlo, monospace; padding: 2px 6px; border-radius: 4px; background: #ece6de; }
+  .tok.now { background: var(--accent); color: white; }
+  .tok.rejected { text-decoration: line-through; color: var(--bad); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .hidden-note { color: var(--muted); font-size: 12px; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .pre { white-space: pre-wrap; font-size: 13px; background: #f3efe9; padding: 8px; border-radius: 6px; }
+  #replies div { padding: 4px 6px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+  #replies div:hover { background: #f1ebe3; }
+  #replies div.now { background: #f6e3d3; }
+  #replies .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: white; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1><span id="status" class="pill"></span><span id="meta" class="meta"></span><span id="check" class="meta"></span>
+</header>
+<main>
+  <section id="stage">
+    <img id="frame" alt="what the agent saw">
+    <div id="controls">
+      <button id="prevReply" title="previous reply (Shift+←)">⏮</button>
+      <button id="prev" title="previous frame (←)">‹</button>
+      <button id="play" title="play or pause (Space)">▶</button>
+      <button id="next" title="next frame (→)">›</button>
+      <button id="nextReply" title="next reply (Shift+→)">⏭</button>
+      <select id="speed" title="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <input id="scrub" type="range" min="0" value="0">
+    </div>
+    <div id="where"></div>
+    <div class="hidden-note"><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> frame · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> reply</div>
+  </section>
+  <aside>
+    <h2 id="replyHead">Reply</h2>
+    <div id="tokens" class="tokens"></div>
+    <h2>This action</h2>
+    <dl id="action"></dl>
+    <h2>Reasoning</h2>
+    <div id="reply"></div>
+    <details><summary>All replies</summary><div id="replies"></div></details>
+    <details><summary>What the agent was told</summary><h2>Opening message</h2><div id="opening" class="pre"></div><h2>System prompt</h2><div id="system" class="pre"></div></details>
+  </aside>
+</main>
+<script>
+let R, i = 0, playing = false, timer = null;
+// What the right column shows now, so it is redrawn only when the reply or the action changes; frames loaded ahead.
+const drawn = { move: null, step: null }, ahead = new Map();
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const stepAt = (k) => (R.frames[k].step >= 0 ? R.steps[R.frames[k].step] : null);
+const replyOf = (step) => (step ? R.replies[step.move - 1] : null);
+const live = () => R.record.status === 'running';
+const growing = () => live() || R.check.replaying; // more frames are on their way
+const last = () => Math.max(0, R.ready - 1); // the newest frame drawn so far
+// The first frame of each reply (each action, for a scripted run), to step reply by reply.
+const firstFrames = () => [...new Set(R.steps.map((s) => s.move))].map((m) => R.steps.find((s) => s.move === m && s.frames.length)?.frames[0]).filter((k) => k != null);
+
+function header() {
+  const r = R.record, colours = { solved: 'var(--ok)', running: 'var(--run)' };
+  // Which version of the room it played, if its record says.
+  const roomAndVariant = r.room + (r.variant != null ? `, variant ${r.variant}` : '');
+  document.title = `${roomAndVariant} · ${r.player}`;
+  $('title').textContent = roomAndVariant;
+  $('status').textContent = r.status;
+  $('status').style.background = colours[r.status] ?? 'var(--bad)';
+  const parts = [r.player + (r.effort ? ` (${r.effort})` : ''), `${r.seconds ?? 0} s`, `${r.moves ?? 0} replies`,
+    `${r.steps ?? 0} played, ${r.actions ?? 0} of ${r.limits?.budget === null ? 'unlimited' : r.limits?.budget ?? '?'} actions (${r.commands ?? 0} tried)`, `$${(r.costUsd ?? 0).toFixed(2)}`];
+  if (r.commit) parts.push(r.commit.slice(0, 7) + (r.dirty ? ' + changes' : ''));
+  $('meta').textContent = parts.join(' · ');
+  // Whether the frames shown are the ones the model saw: replayed, and checked against the hashes the run recorded.
+  const c = R.check;
+  $('check').textContent = c.replaying ? `· replaying, ${R.ready} of ${R.frames.length} frames drawn`
+    : c.differ.length ? `· ⚠ ${c.differ.length} replayed frames differ from what the model saw`
+    : c.checked ? `· ✓ all ${c.checked} replayed frames match what the model saw` : '· replayed (no hashes to check)';
+  $('check').style.color = c.differ.length ? 'var(--bad)' : '';
+  $('opening').textContent = R.opening ?? 'Not recorded.';
+  $('system').textContent = R.system ?? 'Not recorded in this run.';
+  const list = $('replies');
+  list.replaceChildren(...R.replies.map((rp) => {
+    const row = el('div');
+    // A note (a memento run's) shows what it wrote; a move, what it thought.
+    const said = rp.note ? rp.text.join(' ') || rp.thinking.join(' ') : rp.thinking.join(' ') || rp.text.join(' ');
+    row.append(el('span', 'n', `${rp.move}. `), document.createTextNode(`${rp.note ? `note${rp.tokens.length ? ` (and ${rp.tokens.join(', ')}, not played)` : ''}` : rp.tokens.join(', ') || rp.stop} — ${said.slice(0, 110)}`));
+    if (rp.note) row.title = said;
+    row.onclick = () => { const s = R.steps.find((x) => x.move === rp.move && x.frames.length); if (s) show(s.frames[0]); };
+    return row;
+  }));
+}
+
+function show(k) {
+  i = Math.max(0, Math.min(last(), k));
+  const f = R.frames[i], st = stepAt(i), rp = replyOf(st);
+  $('frame').src = f.file;
+  $('scrub').max = R.frames.length - 1;
+  $('scrub').value = i;
+  const where = $('where');
+  if (!st) where.replaceChildren(el('b', null, 'The first view'), document.createTextNode(' — with the goal' + (R.record.notes ? ' and notes' : '')));
+  else where.replaceChildren(el('b', null, st.token), document.createTextNode(` — action ${f.step + 1} of ${R.steps.length}, `
+    + (f.kind === 'moving' ? `the room moving (${st.frames.indexOf(i) + 1} of ${st.frames.length - 1})` : 'at rest') + (st.solved && f.kind === 'rest' ? ' — solved' : '')));
+
+  // The reply that chose this action, redrawn only when the reply changes: its actions, then what it thought and said.
+  const move = rp ? rp.move : st ? -1 : 0;
+  if (move !== drawn.move) {
+    drawn.move = move;
+    $('replyHead').textContent = rp ? `Reply ${rp.move} of ${R.replies.length}` + (rp.seconds != null ? ` · ${rp.seconds.toFixed(1)} s` : '') : 'Reply';
+    const mine = rp ? R.steps.filter((s) => s.move === rp.move) : [];
+    $('tokens').replaceChildren(...(rp ? rp.tokens : []).map((t, j) => {
+      const chip = el('span', 'tok' + (mine[j]?.rejected ? ' rejected' : ''), t);
+      chip.dataset.step = mine[j] ? R.steps.indexOf(mine[j]) : '';
+      return chip;
+    }));
+    const kids = rp ? rp.thinking.map((t) => el('div', 'thinking', t)) : [];
+    if (rp && !rp.thinking.length) kids.push(el('div', 'hidden-note', 'No thinking summary for this reply.'));
+    if (rp) kids.push(...rp.text.map((t) => el('div', 'said', t)));
+    if (!rp) kids.push(el('div', 'hidden-note', st ? 'No reasoning recorded (a scripted run).' : 'Before the first reply.'));
+    $('reply').replaceChildren(...kids);
+    [...$('replies').children].forEach((c, j) => c.classList.toggle('now', rp != null && j === rp.move - 1));
+  }
+
+  // This action, redrawn only when the action changes: what the model was shown, and what the room said (not shown).
+  const stepIndex = st ? f.step : -1;
+  if (stepIndex !== drawn.step) {
+    drawn.step = stepIndex;
+    for (const chip of $('tokens').children) chip.classList.toggle('now', chip.dataset.step === String(stepIndex));
+    const dl = $('action'), row = (k, v) => dl.append(el('dt', null, k), el('dd', null, v));
+    dl.replaceChildren();
+    if (st) {
+      row('Shown', st.seen ?? '—');
+      row('Room said', (st.ok ? 'ok' : st.reason ?? 'refused') + ' (not shown to the model)');
+      row('Actions', `${st.actions} counted, ${st.commands} tried`);
+    }
+  }
+
+  // Load the next frames ahead, so playing never waits on one.
+  for (let k = i + 1; k <= Math.min(R.frames.length - 1, i + 12); k++) if (!ahead.has(k)) { const im = new Image(); im.src = R.frames[k].file; ahead.set(k, im); }
+}
+
+function delay() { const kind = R.frames[i].kind; return ({ start: 1200, moving: 160, rest: 700 }[kind]) / Number($('speed').value); }
+function tick() {
+  if (!playing) return;
+  if (i < last()) { show(i + 1); timer = setTimeout(tick, delay()); }
+  else if (growing()) timer = setTimeout(tick, 500); // at the newest frame: wait for the next one
+  else setPlaying(false);
+}
+function setPlaying(on) {
+  playing = on;
+  $('play').textContent = on ? '❚❚' : '▶';
+  clearTimeout(timer);
+  if (on) { if (i >= last() && !growing()) show(0); timer = setTimeout(tick, delay()); }
+}
+function jumpReply(dir) {
+  const starts = firstFrames();
+  const target = dir > 0 ? starts.find((k) => k > i) : [...starts].reverse().find((k) => k < i);
+  if (target != null) show(target);
+}
+
+$('play').onclick = () => setPlaying(!playing);
+$('prev').onclick = () => { setPlaying(false); show(i - 1); };
+$('next').onclick = () => { setPlaying(false); show(i + 1); };
+$('prevReply').onclick = () => { setPlaying(false); jumpReply(-1); };
+$('nextReply').onclick = () => { setPlaying(false); jumpReply(1); };
+$('scrub').oninput = (e) => { setPlaying(false); show(Number(e.target.value)); };
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+  else if (e.key === 'ArrowRight') { setPlaying(false); e.shiftKey ? jumpReply(1) : show(i + 1); }
+  else if (e.key === 'ArrowLeft') { setPlaying(false); e.shiftKey ? jumpReply(-1) : show(i - 1); }
+});
+
+// Fetch the run; while the replay or the run is still going, fetch it again every second. Playing goes on into the new
+// frames as they come; paused or scrubbed back, the page stays where it is.
+async function load() {
+  R = await (await fetch('data')).json();
+  drawn.move = drawn.step = null;
+  header();
+  show(i);
+}
+async function follow() {
+  while (growing()) {
+    await new Promise((r) => setTimeout(r, 1000));
+    try { await load(); } catch { /* the server went away; try again */ }
+  }
+}
+// A run still playing opens at its newest frame, playing, so it follows along.
+load().then(() => { show(live() ? last() : 0); if (live()) setPlaying(true); follow(); });
+</script>
+</body>
+</html>

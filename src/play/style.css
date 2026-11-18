@@ -1,0 +1,629 @@
+/*
+ * For licensing see accompanying LICENSE file.
+ * Copyright (C) 2026 Apple Inc. All Rights Reserved.
+ */
+
+:root {
+  --card: rgba(58, 52, 48, 0.86);
+  --ink: #fffaf2;
+  --muted: rgba(255, 250, 242, 0.62);
+  --leave: #b5543c;
+  --won: #3f7d3c;
+  font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+  font-size: 18px;
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e9e1d2; color: var(--ink); }
+#app, canvas { display: block; width: 100%; height: 100%; }
+/* While the page loads (index.html): two meshed gears turning, in the rooms' colours, faded in only once the wait is
+   long enough to notice, so that a page opened from disk never flashes it. The small gear has 9 teeth to the large
+   one's 14, so it turns 14/9 as fast, the other way. */
+.loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; color: #2c2622; opacity: 0; animation: loading-in 0.4s ease 0.3s forwards; }
+.loading svg { width: 128px; overflow: visible; }
+.loading p { margin: 0; font-weight: 600; opacity: 0.6; }
+.loading path, .loading .hub { stroke: #2c2622; stroke-width: 3; stroke-linejoin: round; }
+.loading .driver { fill: #7a9bd8; }
+.loading .driven { fill: #e5674f; }
+.loading .hub { fill: #f0c04a; }
+.loading .axle { fill: #2c2622; }
+.loading .driver, .loading .driven { transform-box: fill-box; transform-origin: center; animation: loading-turn 4.9s linear infinite; }
+.loading .driven { animation-duration: 3.15s; animation-direction: reverse; }
+@keyframes loading-in { to { opacity: 1; } }
+@keyframes loading-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading .driver, .loading .driven { animation: none; } }
+.hud { position: fixed; inset: 0; pointer-events: none; }
+.pill, .panel, .card { background: var(--card); border-radius: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
+.pill { position: absolute; left: 18px; top: 18px; padding: 14px 22px; font-weight: 700; font-size: 1.15rem; }
+/* Which tutorial room this is, and of how many, over its title (TutorialStep in hud.ts). */
+.pill .step { margin-bottom: 3px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pill .aim { max-width: min(28em, calc(100vw - 320px)); margin-top: 5px; font-size: 0.85rem; font-weight: 500; line-height: 1.35; }
+.panel { position: absolute; right: 18px; top: 18px; padding: 16px 22px; min-width: 210px; }
+.row { display: flex; justify-content: space-between; gap: 24px; margin: 4px 0; font-weight: 600; }
+.row b { font-variant-numeric: tabular-nums; font-size: 1.2rem; }
+.crosshair { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -19px 0 0 -19px; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; box-shadow: 0 0 0 1px rgba(40, 30, 25, 0.35); }
+.crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -3.5px 0 0 -3.5px; border: 1px solid rgba(40, 30, 25, 0.8); border-radius: 50%; background: #fff; }
+/* While a part is held, being dragged, its guide in place of the crosshair: a double arrow whose halves are the ways
+   the mouse pulls it, curved round a turning part's axis as it is seen (draggerHtml in hud.ts). */
+.dragger { position: absolute; left: 50%; top: 50%; width: 100px; height: 100px; margin: -51px 0 0 -51px; display: none; pointer-events: none; }
+.hud.grabbing .dragger { display: block; }
+.hud.grabbing .crosshair { display: none; }
+.dragger svg { display: block; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(30, 22, 18, 0.9)); }
+.dragger .half { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; transition: opacity 0.15s; }
+.dragger .half.lit { opacity: 1; stroke-width: 5; }
+.dragger .half.ended { opacity: 0.25; }
+.dragger .head { fill: #fff; }
+.dragger .dot { fill: #fff; stroke: rgba(40, 30, 25, 0.8); stroke-width: 1; }
+/* A hint to drag a part: a hand gliding from the lit spot the way to drag it, in the hint's orange (Hud.glide). */
+.glide { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -12px 0 0 -12px; border: 2px solid #fff; border-radius: 50%; background: rgba(255, 170, 30, 0.8); box-shadow: 0 0 0 1px rgba(40, 30, 25, 0.45); display: none; }
+.hud.gliding .glide { display: block; }
+.hud.grabbing .glide { display: none; }
+/* While E turns a carried piece, the gimbal in place of the crosshair (gimbalHtml in hud.ts). */
+.gimbal { --turn: #7bd66b; --tilt: #f27ee6; --roll: #62b4ff; --off: #a49d94; position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -101px 0 0 -101px; display: none; pointer-events: none; }
+.hud.turning .gimbal { display: block; }
+.hud.turning .crosshair { display: none; }
+.gimbal svg { display: block; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(30, 22, 18, 0.9)); }
+.gimbal .ring { fill: none; stroke-width: 2.5; opacity: 0.8; transition: opacity 0.15s; }
+.gimbal .ring .arrow { stroke-width: 3.5; stroke-linecap: round; }
+.gimbal .ring.lit { opacity: 1; }
+.gimbal .ring.lit .arrow { stroke-width: 5; }
+.gimbal .turn { stroke: var(--turn); }
+.gimbal .tilt { stroke: var(--tilt); }
+.gimbal .roll { stroke: var(--roll); }
+.gimbal .head { stroke: none; }
+.gimbal .head.turn { fill: var(--turn); }
+.gimbal .head.tilt { fill: var(--tilt); }
+.gimbal .head.roll { fill: var(--roll); }
+.gimbal .dot { fill: #fff; stroke: rgba(40, 30, 25, 0.8); stroke-width: 1; }
+.gimbal .label { position: absolute; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 10px; background: rgba(58, 52, 48, 0.55); font-size: 0.78rem; font-weight: 600; white-space: nowrap; opacity: 0.85; transition: opacity 0.15s; }
+.gimbal .label.lit { opacity: 1; background: var(--card); }
+.gimbal .label b { margin-right: 4px; }
+.gimbal .label.turn b { color: var(--turn); }
+.gimbal .label.tilt b { color: var(--tilt); }
+.gimbal .label.roll b { color: var(--roll); }
+.gimbal .label.roll { bottom: 100%; }
+.gimbal .label.turn { top: 100%; }
+.gimbal .label.tilt { left: 100%; top: 50%; transform: translateY(-50%); }
+.gimbal .label.shift { top: calc(100% + 26px); background: none; color: var(--ink); font-size: 0.72rem; text-shadow: 0 0 3px rgba(30, 22, 18, 0.9); }
+/* A piece that turns only one way (BodyDef.turnsOnly): the other two rings, their arrowheads and labels grey. */
+.gimbal[data-only="turn"] { --tilt: var(--off); --roll: var(--off); }
+.gimbal[data-only="tilt"] { --turn: var(--off); --roll: var(--off); }
+.gimbal[data-only="roll"] { --turn: var(--off); --tilt: var(--off); }
+.gimbal .ring.off, .gimbal .label.off { opacity: 0.4; }
+/* While a piece is carried, how to turn it, where the gimbal says Shift's quarter turns while E turns it. */
+.turn-help { position: absolute; left: 50%; top: calc(50% + 124px); transform: translateX(-50%); color: var(--ink); font-size: 0.72rem; font-weight: 600; white-space: nowrap; text-shadow: 0 0 3px rgba(30, 22, 18, 0.9); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.hud.carrying .turn-help { opacity: 0.85; }
+.hud.turning .turn-help, .hud.won .turn-help, .hud.showing .turn-help, .hud:has(.told.shown) .turn-help { opacity: 0; }
+.note { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); padding: 6px 14px; border-radius: 12px; background: var(--card); font-weight: 600; font-size: 0.9rem; white-space: nowrap; opacity: 0; transition: opacity 0.25s; }
+.note.shown { opacity: 1; transition: none; }
+.begin { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); padding: 8px 16px; border-radius: 12px; background: var(--card); font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+.reset { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); width: 280px; padding: 10px 16px 12px; border-radius: 12px; background: var(--card); font-size: 0.9rem; font-weight: 600; text-align: center; opacity: 0; transition: opacity 0.3s; }
+.reset.shown { opacity: 1; transition: none; }
+.reset small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.75rem; }
+.reset .bar { height: 6px; margin-top: 9px; border-radius: 3px; background: rgba(255, 250, 242, 0.18); overflow: hidden; }
+.reset .bar i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--ink); }
+.hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; width: max-content; max-width: calc(100vw - 36px); padding: 7px 16px; border-radius: 12px; background: rgba(58, 52, 48, 0.4); color: var(--muted); font-size: 0.72rem; font-weight: 600; opacity: 0.55; }
+.hint span { white-space: nowrap; }
+.hint kbd { display: inline-block; min-width: 0.9em; margin-right: 3px; padding: 1px 5px; border-radius: 5px; background: rgba(255, 250, 242, 0.16); color: var(--ink); font: inherit; text-align: center; }
+.veil { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(40, 32, 26, 0.28); pointer-events: auto; }
+.veil.full { z-index: 100; background: rgba(40, 32, 26, 0.6); }
+.veil.full h1 { color: #f0a08a; }
+.hud .crosshair, .hud .hint { transition: opacity 0.5s; }
+.hud.won .crosshair, .hud.won .glide, .hud.won .dragger, .hud.won .gimbal, .hud.won .hint, .hud.won .note, .hud.won .reset, .hud.won .told { opacity: 0; }
+.told { position: absolute; left: 50%; top: calc(50% + 74px); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(34em, calc(100vw - 80px)); padding: 16px 26px; border-radius: 14px; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); font-weight: 700; font-size: 1.35rem; line-height: 1.35; text-align: center; opacity: 0; transition: opacity 0.3s; }
+.told.shown { opacity: 1; }
+.hud:has(.reset.shown) .told, body:has(.veil) .hud .told { opacity: 0; }
+.show { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 36px); padding: 10px 14px 10px 18px; border-radius: 12px; background: var(--card); font-size: 0.9rem; pointer-events: auto; }
+.show span { margin-right: 6px; }
+.show button { padding: 6px 12px; border: 0; border-radius: 14px; background: rgba(255, 250, 242, 0.16); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.show button[data-back] { background: var(--ink); color: #3a3430; }
+.show button:disabled { opacity: 0.35; cursor: default; }
+.show .place { min-width: 9em; margin-right: 0; color: var(--muted); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.show button[data-play] { min-width: 4.6em; }
+.hud .repeat { position: absolute; display: none; transform: translate(-50%, calc(-100% - 18px)); padding: 4px 12px; border-radius: 14px; background: #ffaa1e; color: #3a2a10; font-size: 1.15rem; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); font-variant-numeric: tabular-nums; }
+.hud .repeat.shown { display: block; }
+.hud.showing .crosshair, .hud.showing .glide, .hud.showing .dragger, .hud.showing .gimbal, .hud.showing .hint, .hud.showing .note, .hud.showing .reset, .hud.showing .told, .hud.showing .begin { display: none; }
+.veil.won { justify-content: flex-end; padding-right: 5vw; background: linear-gradient(to right, transparent 40%, rgba(40, 32, 26, 0.3)); animation: rise 0.5s ease-out; }
+.veil.won .card { max-width: 440px; }
+/* Over a balloon once the room is solved, on the view or through the veil: a click bursts it. */
+body.popping canvas, body.popping .veil.won { cursor: pointer; }
+@media (max-width: 900px) { .veil.won { justify-content: center; padding-right: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.card { max-width: 620px; max-height: calc(100vh - 40px); overflow-y: auto; box-sizing: border-box; padding: 30px 36px; line-height: 1.45; }
+.card h1 { margin: 0 0 6px; font-size: 1.6rem; }
+.card .group { color: var(--muted); font-weight: 600; margin-bottom: 14px; }
+.card .goal { font-size: 1.15rem; font-weight: 600; margin: 14px 0; }
+.card .notes { color: var(--muted); margin: 10px 0; }
+.card ul { padding-left: 20px; color: var(--muted); margin: 14px 0; }
+.card li { margin: 3px 0; }
+.card table.keys { border-collapse: collapse; margin: 14px 0; font-size: 0.92rem; }
+.card table.keys th { padding: 3px 18px 3px 0; text-align: left; vertical-align: top; white-space: nowrap; font-weight: 700; }
+.card table.keys td { padding: 3px 0; }
+.card p { margin: 10px 0; color: var(--muted); font-size: 0.92rem; }
+.card button, .card a.button { display: inline-block; margin: 14px 10px 0 0; padding: 10px 22px; border: 0; border-radius: 22px; background: var(--ink); color: #3a3430; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.card .actions { display: flex; justify-content: space-between; gap: 24px; margin-top: 14px; }
+.card .actions button, .card .actions .button { margin: 0; }
+.card .brief { margin-top: 26px; border-top: 1px solid rgba(255, 250, 242, 0.2); }
+.card .brief h2 { margin: 22px 0 6px; font-size: 1.05rem; }
+.card .brief p { color: var(--ink); font-size: 0.88rem; }
+.card a.button.leave { background: var(--leave); color: var(--ink); }
+.card button.quiet { background: rgba(255, 250, 242, 0.16); color: var(--ink); }
+.card a.button.won { background: var(--won); color: var(--ink); }
+/* Mid-room, Next room beside the way back in, quiet; under the buttons, what Next keeps to. */
+.card .actions { flex-wrap: wrap; row-gap: 10px; }
+.card .actions > :first-child, .card .actions [data-go] { white-space: nowrap; }
+.card .actions > :last-child:not(:first-child) { margin-left: auto; }
+.card .actions .ahead { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.card a.button.quiet { background: rgba(255, 250, 242, 0.16); color: var(--ink); }
+.card small.next { display: block; margin-top: 10px; color: var(--muted); font-size: 0.8rem; text-align: right; }
+/* A note written mid-room (N): a line over the bottom of the view, as the solution's controls are. */
+.hud .quick-note { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: min(640px, calc(100vw - 36px)); padding: 10px 14px; border-radius: 12px; background: var(--card); color: var(--ink); font-size: 0.85rem; font-weight: 600; pointer-events: auto; }
+.hud .quick-note span { flex: none; color: var(--muted); }
+.hud .quick-note input { flex: 1; min-width: 0; box-sizing: border-box; padding: 8px 12px; border: 0; border-radius: 10px; background: rgba(255, 250, 242, 0.92); color: #3a3430; font: inherit; font-weight: 500; }
+.menu { height: 100%; overflow: auto; padding: 40px; box-sizing: border-box; color: #3a3430; }
+.menu h1 { margin: 0 0 4px; }
+.menu p { margin: 0 0 24px; color: #7a6f62; }
+.menu h2 { margin: 26px 0 10px; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.06em; color: #8a7d6e; }
+.menu a, .menu .room { display: block; max-width: 760px; margin: 8px 0; padding: 14px 18px; border-radius: 12px; background: #fffaf2; color: #3a3430; text-decoration: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.menu a b, .menu .room b { display: block; margin-bottom: 3px; }
+.menu a span, .menu .room > span { color: #7a6f62; }
+.menu .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 1px 0 5px; }
+.menu .tags small.tag { padding: 1px 8px; border-radius: 9px; background: #f0e6d6; color: #8a7d6e; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.menu .filter button i { margin-left: 6px; font-style: normal; font-weight: 500; opacity: 0.6; }
+/* A room with variants: a card of its own, its variants each a link in it. */
+.menu .room .variants { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.menu .room .variants a { display: inline-block; margin: 0; padding: 5px 10px; border-radius: 16px; background: #f4ece0; box-shadow: none; font-size: 0.85rem; font-weight: 600; }
+.menu .room .variants a:hover { background: #ebdfcc; }
+/* A variant solved, green, more quietly if only on an earlier build; its mark in words is in its tooltip. */
+.menu .room .variants a.solved { background: #e3ebdc; color: #4f6b45; }
+.menu .room .variants a.solved.before { background: #ecefe5; color: #6f8a66; }
+.menu .room .variants a.solved:hover { background: #d5e3cb; }
+/* The rooms as cards in one grid, as the website's front page has them: each room's picture as the player first sees
+   it, then its family, title and goal, and a room with variants its links to each. A card hovered lifts over the
+   next. */
+.menu .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
+.menu .rooms > a, .menu .rooms > .room { display: flex; flex-direction: column; position: relative; max-width: none; margin: 0; padding: 0; }
+.menu .rooms > a:hover { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16); }
+.menu .rooms > :hover, .menu .rooms > :focus-within { z-index: 5; }
+/* A card the list is not showing stays hidden, its own display notwithstanding. */
+.menu .rooms > [hidden] { display: none; }
+.menu .rooms img, .menu .rooms i.unshot { display: block; float: none; width: 100%; height: auto; aspect-ratio: 16 / 10; margin: 0; border-radius: 12px 12px 0 0; background: #e6dac6; object-fit: cover; }
+.menu .rooms .about { padding: 10px 14px 14px; }
+.menu .rooms .about > span:not(.tags) { display: block; color: #7a6f62; font-size: 0.9rem; line-height: 1.35; }
+.menu .rooms .about small.family { display: block; margin-bottom: 4px; color: #8a7d6e; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+/* A room's number for good, before its title, quieter than the title it names. */
+.menu .rooms .about b .number { color: #8a7d6e; font-weight: 600; }
+.menu .rooms > a > i:not(.unshot), .menu .rooms > .room > i:not(.unshot) { position: absolute; top: 8px; right: 8px; margin: 0; padding: 2px 9px; border-radius: 9px; background: rgba(255, 250, 242, 0.94); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+/* Each family's dot, by its button and on its rooms' cards, in the website's colours. */
+.menu .filter.family button[data-family]:not([data-family=""])::before, .menu .rooms small.family::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border: 2px solid currentColor; border-radius: 50%; background: var(--dot); vertical-align: -1px; }
+/* The filters, in a column beside the cards that stays in view as they scroll (above them, in a window too narrow for
+   both): each group a list of what it narrows the rooms to and how many, all but the families folded shut under a
+   heading that says what is chosen in it. */
+.menu .browse { display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-areas: "facets top" "facets listing"; grid-template-rows: auto 1fr; column-gap: 32px; row-gap: 24px; align-items: start; max-width: 1560px; }
+.menu .browse > .top { grid-area: top; }
+.menu .browse > .facets { grid-area: facets; position: sticky; top: 0; max-height: calc(100vh - 80px); overflow-y: auto; padding-top: 6px; }
+.menu .browse > .listing { grid-area: listing; }
+.menu .browse.bare { grid-template-areas: "facets listing"; grid-template-rows: auto; }
+.menu .facets a.home { display: block; margin: 0 0 18px 10px; }
+.menu .facet { margin: 0 0 14px; }
+.menu .facet h3, .menu .facet summary { margin: 0 0 6px; color: #8a7d6e; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.menu .facet summary { padding: 4px 0; cursor: pointer; }
+.menu .facet summary em { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 5px 0 0; padding: 4px 10px; border-radius: 8px; background: #3a3430; color: var(--ink); font-size: 0.85rem; font-style: normal; letter-spacing: 0; text-transform: none; }
+.menu .facet summary em:empty, .menu .facet[open] summary em { display: none; }
+.menu .filter { display: flex; flex-direction: column; gap: 1px; }
+.menu .filter button { display: flex; align-items: center; padding: 5px 10px; border: 0; border-radius: 8px; background: none; color: #3a3430; font: inherit; font-size: 0.85rem; font-weight: 600; text-align: left; cursor: pointer; }
+.menu .filter button:hover { background: #f4ece0; }
+.menu .filter button.chosen { background: #3a3430; color: var(--ink); }
+.menu .filter button::before { flex: none; }
+.menu .filter small { margin-left: auto; padding-left: 10px; opacity: 0.6; }
+/* Over the rooms, while the list is narrowed at all, how many show and by what, each a button that undoes it, kept in
+   view as the cards scroll; and, with none shown, that none is in all of those at once. It stays 16px from the top of
+   the window (its sticking is measured inside the menu's 40px of padding), in a square band of the page's colour 16px
+   all round, which cannot be seen until the cards go under it, so that none shows around it; the bar's own rounded
+   box is drawn under its words. */
+.menu .listing .shown { position: sticky; top: -24px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 16px; padding: 10px 12px; background: #e9e1d2; box-shadow: 0 0 0 16px #e9e1d2; }
+.menu .listing .shown::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 12px; background: #f4ece0; }
+.menu .listing .shown[hidden] { display: none; }
+.menu .listing .shown > span { margin-right: 6px; color: #3a3430; font-size: 0.9rem; }
+.menu .listing .shown button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 0; border-radius: 16px; background: #3a3430; color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.menu .listing .shown button small { opacity: 0.65; }
+.menu .listing .shown button span { opacity: 0.8; }
+/* The tutorial and the puzzles, each a group with its heading: the first at the top of the list, the next well apart. */
+.menu .listing .group > h2 { margin: 0 0 12px; }
+.menu .listing .group + .group { margin-top: 32px; }
+.menu .listing .shown button.all { background: transparent; color: #6f6455; text-decoration: underline; text-underline-offset: 3px; }
+.menu .listing p.none { max-width: none; margin: 0; padding: 28px; border-radius: 12px; background: #fffaf2; color: #3a3430; font-weight: 600; text-align: center; }
+@media (max-width: 860px) {
+  .menu .browse { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "facets" "listing"; }
+  .menu .browse.bare { grid-template-areas: "facets" "listing"; }
+  .menu .browse > .facets { position: static; max-height: none; padding-top: 0; }
+  .menu .filter { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); column-gap: 12px; }
+}
+/* Rooms filtered out: .menu a and .menu .room would otherwise show them. */
+.menu [hidden] { display: none; }
+.card .feedback { margin: 16px 0 0; }
+.card .rating { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.card .rating span { margin-right: 6px; }
+.card .rating button { margin: 0; padding: 4px 0; width: 2.1em; background: rgba(255, 250, 242, 0.16); color: var(--ink); }
+.card .rating button.chosen { background: var(--ink); color: #3a3430; }
+.card .rating small { margin-left: 6px; color: var(--muted); font-size: 0.8rem; }
+.card textarea, .menu textarea, .menu input { box-sizing: border-box; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 0.9rem; resize: vertical; }
+.card textarea { margin-top: 12px; background: rgba(255, 250, 242, 0.92); color: #3a3430; }
+/* Over the rooms, for a playtester, a strip with their name and the download, how full the browser's room for their
+   play is and the clear, and a box for anything else. */
+.menu .results { max-width: 760px; margin: 0 0 8px; padding: 16px 18px; border-radius: 12px; background: #f4ece0; }
+.menu .top .results { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; max-width: none; margin: 0; padding: 12px 14px; }
+.menu .top .results .line { margin: 0; }
+.menu .top .results .line:first-child { flex: 0 1 460px; }
+.menu .top .results textarea { flex: 1 1 100%; }
+.menu .results .line.meter { flex: 1 1 300px; align-items: center; }
+.menu .results .line.meter .storage { flex: 1; min-width: 0; margin: 0; }
+.menu .results .line.meter button[data-clear], .menu .results .line.meter button[data-load] { padding: 4px 8px; }
+.menu .results p { margin: 0 0 12px; font-size: 0.9rem; }
+.menu .results .storage { margin: 0 0 12px; }
+.menu .results .storage .bar { height: 10px; border-radius: 5px; background: #e6dac6; overflow: hidden; }
+.menu .results .storage .bar i { display: block; height: 100%; border-radius: 5px; }
+.menu .results .storage small { display: block; margin-top: 5px; color: #7a6f62; font-size: 0.8rem; }
+.menu .results .storage.warn small { color: var(--leave); font-weight: 700; }
+.menu .results .storage.alarm { padding: 10px 12px; border-radius: 10px; background: #f6d9cf; animation: alarm 0.6s ease-in-out infinite alternate; }
+.menu .results .storage.alarm small { color: #8a2414; }
+@keyframes alarm {
+  from { background: #f6d9cf; box-shadow: 0 0 0 2px rgba(181, 84, 60, 0.5); }
+  to { background: #ee8f78; box-shadow: 0 0 0 6px rgba(200, 50, 30, 0.9), 0 0 28px 8px rgba(220, 60, 30, 0.65); }
+}
+.menu .results .line { display: flex; gap: 8px; margin-bottom: 8px; }
+.menu .results input { flex: 1; width: auto; background: #fffaf2; }
+.menu .results input.needed { box-shadow: 0 0 0 2px var(--leave); }
+.menu .results textarea { background: #fffaf2; }
+/* What is kept here to send, folded shut under the notes box: a row a room, its notes and their pictures in full. */
+.menu .results details.kept { flex: 1 1 100%; font-size: 0.85rem; }
+.menu .results details.kept summary { color: #8a7d6e; font-weight: 700; cursor: pointer; }
+.menu .results details.kept table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+.menu .results details.kept th, .menu .results details.kept td { padding: 8px 10px 8px 0; border-top: 1px solid #e6dac6; text-align: left; vertical-align: top; }
+.menu .results details.kept tr:first-child th { border-top: 0; color: #8a7d6e; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.menu .results details.kept th a { display: inline; max-width: none; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; color: #3a3430; text-decoration: underline; text-underline-offset: 3px; }
+.menu .results details.kept th small, .menu .results details.kept td small { display: block; margin-top: 2px; color: #8a7d6e; font-weight: 500; }
+.menu .results details.kept td i { float: none; margin: 0; font-size: inherit; font-style: normal; font-weight: 600; }
+.menu .results details.kept td i.solved { color: var(--won); }
+.menu .results details.kept .said { white-space: pre-wrap; }
+.menu .results details.kept .pictures { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.menu .results details.kept .pictures img { width: 160px; height: auto; border-radius: 6px; }
+.menu .results button { white-space: nowrap; padding: 8px 16px; border: 0; border-radius: 18px; background: #3a3430; color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.menu .results button[data-clear], .menu .results button[data-load] { background: transparent; color: #8a7d6e; }
+/* The website's room list (see website.ts): the way back to its front page, and a word for a visitor with no mouse. */
+.menu a.home { display: inline; max-width: none; margin: 0 0 0 4px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: #3a3430; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.menu p.touch { max-width: 760px; box-sizing: border-box; padding: 14px 18px; border-radius: 12px; background: #f4ece0; color: #3a3430; font-weight: 600; }
+.menu a i, .menu .room > i { float: right; margin-left: 12px; color: #8a7d6e; font-style: normal; font-size: 0.85rem; font-weight: 600; }
+.menu a i.solved, .menu .room > i.solved { color: var(--won); }
+/* Solved only on an earlier build, which may have changed the room since: quieter. */
+.menu a i.solved.before, .menu .room > i.solved.before { color: #7a9a70; font-weight: 500; }
+.menu blockquote, .watch blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid #c9bba8; white-space: pre-wrap; font-size: 0.9rem; }
+/* A memento run in the list of attempts: the room, then its plays in order as columns, lined up from row to row
+   (--runs, set by the list), with the note each play left between it and the next; a long note is cut short until clicked. */
+.menu .run { display: grid; grid-template-columns: var(--runs); gap: 10px; align-items: start; max-width: 900px; margin: 8px 0; padding: 12px 14px; border-radius: 12px; background: #fffaf2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.menu.noted .run { max-width: 1320px; }
+.menu .run > b { padding-top: 8px; }
+.menu .run.head { margin-bottom: 0; padding-top: 0; padding-bottom: 0; background: none; box-shadow: none; color: #8a7d6e; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.menu .run.head small { display: block; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.menu .run a { max-width: none; margin: 0; padding: 8px 12px; border-radius: 10px; background: #f4ece0; box-shadow: none; font-size: 0.85rem; }
+.menu .run a:hover { background: #ebdfcc; }
+/* A solved attempt in the list of attempts, green, to scan for. */
+.menu a.solved { background: #e3ebdc; }
+.menu a.solved:hover { background: #d5e3cb; }
+.menu .run a i { display: block; float: none; margin: 0 0 2px; }
+.menu .run .none { align-self: center; color: #a39888; font-size: 0.8rem; text-align: center; }
+.menu .run .memo blockquote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; padding: 2px 10px; color: #5a5048; font-size: 0.8rem; line-height: 1.4; }
+.menu .run .memo.long { cursor: pointer; }
+.menu .run .memo.long:not(.open) blockquote { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.menu .run .memo.open blockquote { display: block; }
+.menu .run .memo small { display: block; margin: 3px 0 0 13px; color: #a39888; font-size: 0.7rem; }
+.menu button.notes { margin: 0 0 8px; padding: 2px 10px; border: 0; border-radius: 12px; background: transparent; color: #8a7d6e; font: inherit; font-size: 0.75rem; cursor: pointer; box-shadow: inset 0 0 0 1px #c9bba8; }
+/* Over a page of memento runs, its plays charted, a small line chart a measure: --series is the line and its dots (slot 1
+   of the reference categorical palette, 3:1 or more on the cards); the grid and axes are hairlines a step off the card. */
+.menu .charts { --series: #2a78d6; position: relative; display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 6px; }
+.menu .charts figure { width: 300px; margin: 0; padding: 12px 14px 4px; border-radius: 12px; background: #fffaf2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.menu .charts figcaption { margin-bottom: 4px; }
+.menu .charts figcaption b { display: block; font-size: 0.9rem; }
+.menu .charts figcaption small { color: #8a7d6e; font-size: 0.75rem; }
+.menu .charts svg { display: block; overflow: visible; }
+.menu .charts .grid { stroke: #ece3d4; stroke-width: 1; }
+.menu .charts text { fill: #8a7d6e; font-size: 11px; font-variant-numeric: tabular-nums; }
+.menu .charts text.end { fill: #3a3430; font-size: 12px; font-weight: 700; }
+.menu .charts .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.menu .charts .dot { fill: var(--series); stroke: #fffaf2; stroke-width: 2; transform-box: fill-box; transform-origin: center; transition: transform 0.1s; }
+.menu .charts .point:hover .dot, .menu .charts .point:focus-within .dot { transform: scale(1.4); }
+.menu .charts .hit { fill: transparent; outline: none; }
+.menu .charts .tip { position: absolute; z-index: 5; padding: 6px 10px; border-radius: 8px; background: #3a3430; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); color: var(--muted); font-size: 0.8rem; white-space: nowrap; pointer-events: none; transform: translate(-50%, -100%); }
+.menu .charts .tip b { margin-right: 6px; color: var(--ink); }
+.menu details.numbers { margin: 0 0 14px; color: #7a6f62; font-size: 0.85rem; }
+.menu details.numbers summary { cursor: pointer; }
+.menu details.numbers table { margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.menu details.numbers th, .menu details.numbers td { padding: 3px 14px 3px 0; border-bottom: 1px solid #e0d5c3; text-align: right; }
+.menu details.numbers th { color: #8a7d6e; font-weight: 600; }
+.menu details.numbers th:first-child, .menu details.numbers td:first-child { text-align: left; }
+.menu details.numbers td { color: #3a3430; }
+.watch { position: fixed; inset: 0; pointer-events: none; font-size: 0.85rem; }
+.watch .side { position: absolute; right: 18px; top: 130px; bottom: 82px; width: 300px; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--card); pointer-events: auto; }
+.watch .side a { color: var(--ink); font-weight: 700; text-decoration: none; }
+.watch .about { line-height: 1.5; }
+.watch blockquote { border-color: var(--muted); color: var(--ink); max-height: 30%; overflow: auto; }
+.watch .check { color: var(--muted); }
+.watch .check.bad { color: #f0a58f; font-weight: 700; }
+.watch ol { flex: 1; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.watch li { display: flex; gap: 10px; padding: 3px 6px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.watch li time { flex: none; width: 2.8em; font-variant-numeric: tabular-nums; }
+.watch li.work, .watch li.carry, .watch li.reset, .watch li.solved, .watch li.asked, .watch li.solution { color: var(--ink); }
+.watch li.asked, .watch li.solution { box-shadow: inset 3px 0 #ffaa1e; }
+.watch li.now { background: rgba(255, 250, 242, 0.16); }
+.watch li span { min-width: 0; }
+.watch li.reply span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch .thought { position: absolute; left: 18px; right: 354px; bottom: 84px; width: fit-content; max-width: 46em; margin: 0 auto; padding: 12px 18px 14px; border-radius: 12px; background: var(--card); pointer-events: auto; }
+.watch .thought[hidden], .watch .thought p[hidden] { display: none; }
+.watch .thought small { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 600; white-space: pre-wrap; }
+.watch .thought p { margin: 6px 0 0; max-height: 5lh; overflow-y: auto; white-space: pre-wrap; font-size: 0.95rem; line-height: 1.45; }
+.watch .ended { position: absolute; inset: 0 336px 0 0; height: max-content; margin: auto; width: max-content; max-width: 26em; padding: 18px 26px 20px; border-radius: 12px; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); text-align: center; pointer-events: auto; animation: rise 0.5s ease-out; }
+.watch .ended[hidden] { display: none; }
+.watch .ended h2 { margin: 0 0 4px; font-size: 1.5rem; }
+.watch .ended p { margin: 0 0 14px; color: var(--muted); font-size: 1rem; }
+.watch .ended button { padding: 8px 20px; border: 0; border-radius: 18px; background: var(--ink); color: #3a3430; font: inherit; font-weight: 700; cursor: pointer; }
+/* A play of an agent's memento run: the plays either side, the note it began with, and the note it left on the card. */
+.watch .plays { display: flex; justify-content: space-between; }
+.watch .side small { color: var(--muted); font-weight: 600; }
+.watch .ended:has(.memo) { max-width: 40em; }
+.watch .ended .memo { margin: 0 0 14px; padding: 8px 12px; max-height: 40vh; overflow: auto; border-left: 3px solid var(--muted); color: var(--ink); text-align: left; white-space: pre-wrap; font-size: 0.9rem; }
+.watch .ended a.next { display: inline-block; margin-left: 8px; padding: 8px 20px; border-radius: 18px; background: rgba(255, 250, 242, 0.16); color: var(--ink); font-weight: 700; text-decoration: none; }
+/* A frame an agent was shown: a soft blink of the view's edge, and a mark along the top of the timeline. */
+.flash { position: fixed; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.8), inset 0 0 24px rgba(255, 255, 255, 0.18); }
+.watch .track i.seen { top: 0; width: 1px; height: 5px; margin-left: 0; background: var(--ink); opacity: 0.6; }
+.watch .timeline { position: absolute; left: 18px; right: 18px; bottom: 18px; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--card); pointer-events: auto; }
+.watch .timeline button { padding: 5px 10px; border: 0; border-radius: 14px; background: rgba(255, 250, 242, 0.16); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.watch .timeline button[data-play] { width: 5em; background: var(--ink); color: #3a3430; }
+.watch .timeline button.chosen { background: var(--ink); color: #3a3430; }
+.watch .timeline span { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; }
+.watch .timeline label { white-space: nowrap; color: var(--muted); }
+.watch .timeline a.other { padding: 5px 12px; border-radius: 14px; background: #ffaa1e; color: #3a3430; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.watch .track { position: relative; flex: 1; height: 26px; border-radius: 6px; background: rgba(255, 250, 242, 0.12); cursor: pointer; touch-action: none; }
+.watch .track i { position: absolute; top: 7px; width: 2px; height: 12px; margin-left: -1px; background: var(--muted); pointer-events: none; }
+.watch .track i.work, .watch .track i.carry { background: var(--ink); }
+.watch .track i.miss { top: 11px; height: 4px; opacity: 0.6; }
+.watch .track i.pause { background: #8fb6e0; }
+.watch .track i.reset { background: #f0a58f; }
+.watch .track i.asked, .watch .track i.solution { top: 3px; height: 20px; background: #ffaa1e; }
+.watch .track i.reply { top: 11px; height: 4px; opacity: 0.6; }
+.watch .track i.solved { top: 3px; width: 4px; height: 20px; background: #7cc576; }
+.watch .track b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #ffd166; pointer-events: none; }
+/* The overview of a suite's runs (overview.ts): over the runs, their totals as tiles and their solve rate charted against
+   what they took, each chart a wash under its line and a crosshair under the pointer; then how they are sorted, found and
+   shown; the runs as the room list's cards, how each ended on its picture and what it took under its title, or as a
+   table, a row a run, sorted by a click on a heading, its last words opened under it. */
+.menu.overview .top p { margin-bottom: 14px; }
+.menu.overview .tiles { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
+.menu.overview .tiles > div { min-width: 150px; padding: 12px 16px; border-radius: 12px; background: #fffaf2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.menu.overview .tiles small { display: block; color: #8a7d6e; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.menu.overview .tiles b { display: block; margin: 2px 0; font-size: 1.5rem; font-weight: 650; }
+.menu.overview .tiles span { color: #7a6f62; font-size: 0.8rem; }
+.menu .charts .wash { fill: var(--series); opacity: 0.1; }
+.menu .charts .cross { stroke: #8a7d6e; stroke-width: 1; }
+.menu .charts .cross[hidden] { display: none; }
+.menu .charts rect.hit { fill: transparent; cursor: crosshair; }
+.menu.overview .arrange { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; color: #7a6f62; font-size: 0.85rem; }
+.menu.overview .arrange select, .menu.overview .arrange input, .menu.overview .arrange button { padding: 6px 10px; border: 0; border-radius: 8px; background: #fffaf2; color: #3a3430; font: inherit; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+.menu.overview .arrange select { margin-left: 4px; }
+.menu.overview .arrange button { cursor: pointer; }
+.menu.overview .arrange input { flex: 0 1 18em; width: auto; min-width: 10em; font-weight: 500; }
+.menu.overview .arrange .views { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px; border-radius: 10px; background: #f0e6d6; }
+.menu.overview .arrange .views button { background: none; box-shadow: none; }
+.menu.overview .arrange .views button.chosen { background: #3a3430; color: var(--ink); }
+.menu.overview .rooms .facts { display: block; margin: 2px 0 6px; color: #7a6f62; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.menu.overview .rooms > a > i.ending.solved, .menu.overview table.runs .ending.solved { color: #3f6b37; font-weight: 700; }
+.menu.overview tbody[hidden], .menu.overview [data-cards][hidden], .menu.overview .table[hidden] { display: none; }
+.menu.overview .table { overflow-x: auto; border-radius: 12px; background: #fffaf2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.menu.overview table.runs { width: 100%; border-collapse: collapse; color: #3a3430; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.menu.overview table.runs th { padding: 10px 8px; border-bottom: 1px solid #e0d5c3; color: #8a7d6e; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; white-space: nowrap; cursor: pointer; user-select: none; }
+.menu.overview table.runs th:hover, .menu.overview table.runs th.sorted { color: #3a3430; }
+.menu.overview table.runs th[aria-sort="ascending"]::after { content: ' ▲'; }
+.menu.overview table.runs th[aria-sort="descending"]::after { content: ' ▼'; }
+.menu.overview table.runs td { padding: 7px 8px; border-bottom: 1px solid #efe6d8; vertical-align: top; }
+.menu.overview table.runs .number { text-align: right; }
+.menu.overview table.runs a { display: inline; max-width: none; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; color: #3a3430; font-weight: 700; text-decoration: underline; text-decoration-color: #c9bba8; text-underline-offset: 3px; }
+.menu.overview table.runs .ending { white-space: nowrap; }
+.menu.overview table.runs .family::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 2px solid currentColor; border-radius: 50%; background: var(--dot); vertical-align: -1px; }
+.menu.overview table.runs button[data-said] { padding: 2px 10px; border: 0; border-radius: 12px; background: #f0e6d6; color: #3a3430; font: inherit; font-size: 0.75rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.menu.overview table.runs button[aria-expanded="true"] { background: #3a3430; color: var(--ink); }
+.menu.overview table.runs tr.said td { padding: 10px 16px 14px; background: #f7f0e4; }
+.menu.overview table.runs tr.said p { margin: 8px 0 4px; color: #3a3430; }
+.menu.overview table.runs tr.said blockquote { max-width: 60em; max-height: 18em; overflow: auto; color: #5a5048; }
+.menu.overview table.runs tr.said p { max-width: 72em; }
+/* The overview's scatter: a dot a run on a card, coloured by how it ended (the first three slots of the reference
+   categorical palette, apart for every pair and under colour blindness, and a grey for the rest), each ringed in the
+   card's colour and with a wider target, named in the legend over it; a hovered dot grows and says its room. */
+.menu.overview .scatter { --solved: #2a78d6; --timeout: #eb6834; --gave-up: #1baf7a; --other: #a39888; position: relative; padding: 12px 16px 8px; border-radius: 12px; background: #fffaf2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.menu.overview .scatter[hidden] { display: none; }
+.menu.overview .scatter .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 6px; color: #3a3430; font-size: 0.85rem; font-weight: 600; }
+.menu.overview .scatter .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.menu.overview .scatter .legend small { margin-left: 6px; color: #8a7d6e; font-weight: 500; }
+.menu.overview .scatter .legend .left-out { color: #8a7d6e; font-weight: 500; }
+.menu.overview .scatter i.solved, .menu.overview .scatter .dot.solved { background: var(--solved); fill: var(--solved); }
+.menu.overview .scatter i.timeout, .menu.overview .scatter .dot.timeout { background: var(--timeout); fill: var(--timeout); }
+.menu.overview .scatter i.gave-up, .menu.overview .scatter .dot.gave-up { background: var(--gave-up); fill: var(--gave-up); }
+.menu.overview .scatter i.other, .menu.overview .scatter .dot.other { background: var(--other); fill: var(--other); }
+.menu.overview .scatter svg { display: block; width: 100%; height: auto; overflow: visible; }
+.menu.overview .scatter .grid { stroke: #ece3d4; stroke-width: 1; }
+.menu.overview .scatter .baseline { stroke: #c9bba8; stroke-width: 1; }
+.menu.overview .scatter text { fill: #8a7d6e; font-size: 12px; font-variant-numeric: tabular-nums; }
+.menu.overview .scatter text.axis { fill: #5a5048; font-size: 13px; font-weight: 600; }
+.menu.overview .scatter .dot { stroke: #fffaf2; stroke-width: 2; opacity: 0.9; transform-box: fill-box; transform-origin: center; transition: transform 0.1s; }
+.menu.overview .scatter .hit { fill: transparent; }
+.menu.overview .scatter a.point { cursor: pointer; outline: none; }
+.menu.overview .scatter a.point:hover .dot, .menu.overview .scatter a.point:focus .dot { opacity: 1; transform: scale(1.6); }
+.menu.overview .scatter .tip { position: absolute; z-index: 5; padding: 6px 10px; border-radius: 8px; background: #3a3430; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); color: var(--muted); font-size: 0.8rem; white-space: nowrap; pointer-events: none; transform: translate(-50%, -100%); }
+.menu.overview .scatter .tip b { margin-right: 6px; color: var(--ink); }
+.menu.overview .scatter .tip[hidden] { display: none; }
+.menu.overview .arrange label[hidden], .menu.overview .arrange button[hidden] { display: none; }
+/* A run's details, opened under its row, stay in view when the table is scrolled across. */
+.menu.overview table.runs tr.said td > div { position: sticky; left: 16px; max-width: min(72em, calc(100vw - 440px)); }
+/* The overview's words: over the replies found, how many say it and in which runs; then each run that says it under its
+   room, how it ended and how many of its replies, and each reply its time in the replay and what it said around the words,
+   marked, a click opening the replay paused there. */
+.menu.overview .words[hidden], .menu.overview .arrange input[hidden] { display: none; }
+.menu.overview .words p.summary { margin: 0 0 14px; color: #3a3430; font-size: 0.95rem; }
+.menu.overview .words p.words-note { max-width: none; margin: 0 0 14px; padding: 20px 24px; border-radius: 12px; background: #fffaf2; color: #5a5048; }
+.menu.overview .words section { margin: 0 0 12px; padding: 12px 16px 10px; border-radius: 12px; background: #fffaf2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.menu.overview .words h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 6px; font-size: 0.95rem; }
+.menu.overview .words h3 a { display: inline; max-width: none; margin: 0; padding: 0; background: none; box-shadow: none; color: #3a3430; text-decoration: underline; text-decoration-color: #c9bba8; text-underline-offset: 3px; }
+.menu.overview .words h3 .number { color: #8a7d6e; font-weight: 600; }
+.menu.overview .words h3 .ending { color: #7a6f62; font-size: 0.8rem; font-weight: 600; }
+.menu.overview .words h3 .ending.solved { color: #3f6b37; font-weight: 700; }
+.menu.overview .words h3 small { color: #8a7d6e; font-size: 0.75rem; font-weight: 500; }
+.menu.overview .words ol { margin: 0; padding: 0; list-style: none; }
+.menu.overview .words li a { display: grid; grid-template-columns: 3.4em 5.6em minmax(0, 1fr); gap: 10px; max-width: none; margin: 0; padding: 6px 8px; border-radius: 8px; background: none; box-shadow: none; color: #3a3430; font-size: 0.85rem; line-height: 1.45; }
+.menu.overview .words li a:hover { background: #f4ece0; }
+.menu.overview .words li time { color: #5a5048; font-variant-numeric: tabular-nums; font-weight: 600; }
+.menu.overview .words li small { color: #8a7d6e; font-size: 0.75rem; padding-top: 2px; }
+.menu.overview .words li span { color: #5a5048; }
+.menu.overview .words mark { padding: 0 2px; border-radius: 3px; background: #ffe2a8; color: #3a3430; }
+
+/* The website's theater (theater.ts): the room as a model played it, in the dark of a theater, under a strip with the
+   room and whose run it is; beside the view, what the model said, a reply a line; under it all, the timeline. */
+.theater { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto minmax(0, 1fr) auto; background: #2c2622; color: var(--ink); font-size: 0.9rem; }
+.theater button { font: inherit; color: inherit; cursor: pointer; }
+.theater header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 14px 20px; }
+.theater .home { color: var(--muted); font-weight: 700; text-decoration: none; }
+.theater .home:hover { color: var(--ink); }
+/* Held in the front page, which says what the room is and is the way home. */
+.theater.embed .home { display: none; }
+.theater .title { display: flex; flex-direction: column; min-width: 12em; max-width: 26em; line-height: 1.25; }
+.theater .title small { color: var(--muted); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.theater .title b { font-size: 1.2rem; }
+/* Whose run: a button a model, its dot in its colour, how its run ended under its name; the one watched, outlined. */
+.theater .models { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.theater .models button { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 6px 14px 7px 32px; border: 2px solid transparent; border-radius: 12px; background: rgba(255, 250, 242, 0.08); line-height: 1.25; text-align: left; }
+.theater .models button:hover { background: rgba(255, 250, 242, 0.14); }
+.theater .models button.chosen { border-color: var(--model); background: rgba(255, 250, 242, 0.14); }
+.theater .models button span { color: var(--muted); font-size: 0.72rem; }
+.theater i:empty { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--model); }
+.theater .models button i { position: absolute; left: 13px; top: calc(50% - 5px); }
+/* The stage: the canvas, and over it the view's marks: who it is, the crosshair, the blink, how it ended. */
+.theater .stage { position: relative; grid-column: 1; margin-left: 20px; border-radius: 16px; overflow: hidden; }
+.theater .stage canvas { position: absolute; inset: 0; }
+.theater .view { position: absolute; inset: 0; pointer-events: none; }
+.theater .view.lost::after { content: ''; position: absolute; inset: 0; background: rgba(44, 38, 34, 0.5); }
+/* Where the model aims: what a click of its works, at the middle of its view; from outside the room, in the picture of
+   its eye alone. */
+.theater .view.third > .crosshair { display: none; }
+.theater .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255, 250, 242, 0.92); box-shadow: 0 0 0 2px rgba(44, 38, 34, 0.4); }
+/* A frame the model saw while the room moved: the view's edge blinks, as on the watch page. */
+.theater .flash { position: absolute; inset: 0; box-shadow: inset 0 0 0 4px rgba(255, 250, 242, 0.9), inset 0 0 44px rgba(255, 250, 242, 0.45); opacity: 0; }
+/* In a picture in the corner, the view not watched from, which a click watches from: from outside the room, the model's
+   own eye, its crosshair in it; from that eye, the room. It is drawn as a square within the border, whose corners are
+   rounded no more than covers the square's: a radius at most 3.4 times the border's width. */
+.theater .view:not(.third) .inset .crosshair { display: none; }
+.theater .inset { position: absolute; right: 14px; bottom: 14px; width: clamp(160px, 26%, 340px); aspect-ratio: 16 / 10; padding: 0; border: 3px solid #fffaf2; border-radius: 10px; background: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); pointer-events: auto; cursor: pointer; }
+.theater .inset:hover { border-color: var(--model); }
+.theater .inset span { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 7px; background: var(--card); color: var(--ink); font-size: 0.72rem; font-weight: 700; }
+.theater .tag { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; background: var(--card); }
+.theater .tag span { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.theater .view .ended { position: absolute; right: 12px; top: 12px; z-index: 1; padding: 6px 12px; border-radius: 10px; background: var(--model); color: #2c2622; font-weight: 800; animation: rise 0.4s ease-out; }
+.theater .view.lost .ended { background: #7a6f62; color: var(--ink); }
+/* While a run is fetched, or if it does not come, the dark stage says so. */
+.theater .waiting { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-weight: 700; }
+.theater .waiting[hidden] { display: none; }
+/* Beside the view: who played and how it went, then the moves it asked for, a reply a line as the playing reaches it;
+   a click on one goes back to it. */
+.theater .mind { grid-column: 2; display: flex; flex-direction: column; min-height: 0; padding: 0 20px 0 18px; }
+.theater .mind h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 6px; font-size: 1.15rem; }
+.theater .mind h2 small { flex-basis: 100%; padding-left: 20px; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.theater .facts { margin: 0 0 12px; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+.theater .feed { flex: 1; min-height: 0; margin: 0; padding: 0 4px 0 0; overflow: auto; list-style: none; }
+.theater .feed li[hidden] { display: none; }
+.theater .feed li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); padding: 8px 10px; border-radius: 10px; cursor: pointer; animation: rise 0.3s ease-out; }
+.theater .feed li:hover { background: rgba(255, 250, 242, 0.06); }
+.theater .feed li.now { background: rgba(255, 250, 242, 0.1); box-shadow: inset 3px 0 var(--model); }
+.theater .feed small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.theater .moves { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; }
+.theater .moves em { color: var(--muted); font-size: 0.75rem; font-style: normal; }
+.theater .moves code { padding: 1px 7px; border-radius: 6px; background: rgba(255, 250, 242, 0.1); color: var(--muted); font-size: 0.72rem; }
+/* The timeline: play, how fast, the time, and the track, with a mark a reply. */
+.theater .timeline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 20px 16px; }
+.theater .timeline button { padding: 5px 11px; border: 0; border-radius: 8px; background: rgba(255, 250, 242, 0.1); font-weight: 700; font-variant-numeric: tabular-nums; }
+.theater .timeline button.chosen { background: var(--ink); color: #2c2622; }
+.theater [data-play] { min-width: 5em; }
+/* How fast: a button a speed, or where there is no room for them (below), one that goes to the next. */
+.theater .speeds { display: inline-flex; gap: 8px; }
+.theater .speed-next { display: none; min-width: 3.4em; }
+/* Where it is watched from: the model's eye, or outside the room. */
+.theater .views { display: inline-flex; gap: 4px; margin-left: 8px; }
+.theater [data-time] { min-width: 7em; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.theater .track { position: relative; flex: 1; min-width: 12em; height: 10px; border-radius: 5px; background: rgba(255, 250, 242, 0.14); cursor: pointer; touch-action: none; }
+.theater .track i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 250, 242, 0.3); }
+.theater .track b { position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+/* At the end: how it went, and what to watch or do next. */
+.theater .card { position: absolute; inset: 0; z-index: 2; width: max-content; max-width: min(30em, 90%); height: max-content; margin: auto; padding: 22px 28px 24px; text-align: center; animation: rise 0.5s ease-out; }
+.theater .card h2 { margin: 0 0 6px; color: var(--model, var(--ink)); font-size: 1.6rem; }
+.theater .card p { margin: 0; color: var(--muted); }
+.theater .next { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
+/* The website's buttons, pressed as a part is worked. */
+.theater .button { display: inline-block; padding: 9px 18px; border: 3px solid #120f0d; border-radius: 12px; background: #fffaf2; color: #2c2622; font-weight: 700; text-decoration: none; box-shadow: 0 4px 0 #120f0d; transition: transform 0.08s ease, box-shadow 0.08s ease; }
+.theater .button:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #120f0d; }
+.theater .button:active { transform: translateY(3px); box-shadow: 0 1px 0 #120f0d; }
+.theater .button.go { background: #f2a03d; }
+/* On a phone, which cannot play a room but can watch one: no way to play it (the card's way past the game's own rule for
+   its buttons, `.card a.button`), and the buttons and the track big enough for a finger, the track's reach wider than
+   it is drawn. */
+@media not all and (any-pointer: fine) { .theater .computer, .theater .card .computer { display: none; } }
+@media (pointer: coarse) {
+  .theater .timeline button { min-height: 34px; }
+  .theater .track::before { content: ''; position: absolute; inset: -9px 0; }
+}
+/* Too narrow or too short for the whole theater, a phone's either way round: the timeline's track over play, one button
+   for how fast, and the time, as a video's. There is no room for the buttons for where to watch from: the picture in the
+   corner, which says what it shows, switches to it. The marks over the view and that picture are smaller, how it ended
+   is at the view's foot, clear of who it is, and the card at the end within the view. */
+@media (max-width: 900px), (max-height: 520px) {
+  .theater { grid-template-columns: minmax(0, 1fr) clamp(240px, 36vw, 400px); font-size: 0.85rem; }
+  .theater .timeline { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: 'track track track' 'play speed time'; gap: 12px 6px; padding: 12px 12px 10px; }
+  .theater .track { grid-area: track; min-width: 0; }
+  .theater [data-play] { grid-area: play; }
+  .theater .speeds, .theater .views { display: none; }
+  .theater .speed-next { display: block; grid-area: speed; }
+  .theater [data-time] { grid-area: time; min-width: 0; text-align: right; }
+  .theater .tag { left: 8px; top: 8px; gap: 6px; padding: 4px 10px; font-size: 0.8rem; }
+  .theater .tag span { font-size: 0.72rem; }
+  .theater .view .ended { left: 8px; right: auto; top: auto; bottom: 8px; padding: 4px 10px; }
+  .theater .inset { right: 8px; bottom: 8px; width: clamp(130px, 34%, 220px); }
+  .theater .inset span { left: 5px; top: 5px; padding: 1px 6px; font-size: 0.58rem; white-space: nowrap; }
+  .theater .card { max-width: calc(100% - 24px); max-height: calc(100% - 16px); padding: 12px 16px 14px; }
+  .theater .card h2 { font-size: 1.2rem; }
+  .theater .next { gap: 8px; margin-top: 10px; }
+  .theater .next .button { padding: 6px 12px; }
+  /* Held in the front page, whose heading says it is the theater, the room's name alone. */
+  .theater.embed .title small { display: none; }
+  .theater .title { min-width: 0; }
+  .theater .title b { font-size: 1.05rem; }
+  /* The models' buttons in one row, which scrolls. */
+  .theater .models { flex-wrap: nowrap; width: 100%; margin: 0; overflow-x: auto; scrollbar-width: none; }
+  .theater .models button { flex: none; padding: 5px 12px 6px 28px; }
+  .theater .models button i { left: 11px; }
+  .theater .mind h2 { margin-top: 0; font-size: 0.95rem; }
+  .theater .mind h2 small { flex-basis: auto; padding-left: 0; }
+}
+/* Narrow and upright: the strip, then the view, as wide as the screen and three quarters as tall, then the timeline,
+   and the replies under it all. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .theater { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); }
+  .theater header { gap: 8px 14px; padding: 10px 12px; }
+  .theater .title { flex: 1; }
+  .theater .stage { height: min(calc(75vw - 18px), 55vh); margin: 0 12px; }
+  .theater .timeline { grid-row: 3; }
+  .theater .mind { grid-column: 1; grid-row: 4; padding: 0 14px 12px; }
+}
+/* Short and wide, a phone on its side: the view the whole height but for the timeline under it, and beside it the room,
+   whose run it is and the replies. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .theater { grid-template-columns: minmax(0, 1fr) clamp(210px, 34%, 340px); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .theater header { grid-column: 2; grid-row: 1; gap: 6px 12px; padding: 10px 12px 8px; }
+  .theater .title b { font-size: 1rem; }
+  .theater .models button { padding: 4px 10px 5px 26px; }
+  .theater .models button i { left: 10px; }
+  .theater .stage { grid-column: 1; grid-row: 1 / 3; margin: 10px 0 0 10px; }
+  .theater .mind { grid-column: 2; grid-row: 2 / 4; padding: 0 12px 10px; }
+  .theater .timeline { grid-column: 1; grid-row: 3; gap: 10px 6px; padding: 10px 0 10px 10px; }
+}
