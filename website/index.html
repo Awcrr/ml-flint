@@ -1,0 +1,321 @@
+<!doctype html>
+<!--
+  For licensing see accompanying LICENSE file.
+  Copyright (C) 2026 Apple Inc. All Rights Reserved.
+-->
+
+<html lang="en">
+  <!--
+    The website's front page, in the order a visitor comes to it: the film of the rooms working, filling the window,
+    with the paper's title and authors and the ways to the room to play, the paper and the source over its foot, a
+    room to play in the page and the rooms to choose from, the models' runs to watch in the page, a room and a model
+    at a time, and the paper. website/build.ts fills in each name in double braces: the rooms' count, the film and
+    its captions, the repository's address, the rooms to watch (theater/), and the paper (paper.json): its title, its
+    authors and their affiliations, its card, and its own address, or its card's until there is a PDF; and the orders
+    the rooms can come in, which orders.json gives. It puts the game beside the page, in play/.
+  -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Light or dark as the system is (style.css), from the first paint. -->
+    <meta name="color-scheme" content="light dark" />
+    <title>Flint: {{paperTitle}}</title>
+    <meta name="description" content="A benchmark for embodied fluid intelligence: {{rooms}} small first-person puzzle rooms built from levers, pulleys, gears, springs, water, mirrors and circuits. Play them yourself in the browser, and watch AI models play them, from their own eyes." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Flint: {{paperTitle}}" />
+    <meta property="og:description" content="{{rooms}} small first-person puzzle rooms, for people to play in the browser and AI models to play through a harness." />
+    <meta name="twitter:card" content="summary_large_image" />
+    {{preview}}
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="opening">
+      <div class="trailer">
+        {{hero}}
+      </div>
+      <div class="byline">
+        <div class="headline">
+          <h1 class="title">{{paperTitle}}</h1>
+          <div class="actions">
+            <a class="button computer" href="#play">Play in your browser <span aria-hidden="true">↓</span></a>
+            <a class="button go" href="{{paperLink}}">Paper</a>
+            <a class="button" href="{{repository}}">GitHub</a>
+          </div>
+        </div>
+        <div class="credits">
+          {{authorship}}
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section id="play">
+        <h2>Play Yourself</h2>
+        <p class="lead">
+          Fluid intelligence is working out a problem that no experience has prepared you for. Flint tests it with
+          immersive first&#8209;person rooms. Can you figure out the goals and mechanisms in the rooms just by looking and
+          trying?
+        </p>
+        <div class="phone note">
+          <p>Flint is played with a mouse and keyboard. Send this page to a computer to play there, or watch the models play below.</p>
+          <button type="button" class="button go" data-send hidden>Send to a computer</button>
+        </div>
+        {{play}}
+      </section>
+
+      <section id="watch">
+        <h2>Watch The Models</h2>
+        {{watch}}
+      </section>
+
+      {{paper}}
+    </main>
+
+    <footer class="floor"></footer>
+
+    <script>
+      // A room held in the page: its picture with the way to start it, and once started, the game itself in a frame. Under
+      // it a strip of rooms, a card each, which puts that room there and starts it, as `open` does; the card of the room
+      // held is marked, and scrolled into sight. The strip comes in the order its menu chooses: by a card's place in one
+      // of the orders it names (data-at-<key>), either way round, or shuffled anew each time; its first room is held
+      // until one is started. Its arrows scroll it by most of its width, each shut at its end, and a name typed narrows
+      // it to the rooms it is in. Started, or another put there, a stage mostly out of sight is brought into it, as on a
+      // phone, where it fills the screen and the strip is under it. Without this, the picture alone, and each card opens
+      // its room in the game's own page.
+      const held = ({ name, title, onOpen }) => {
+        const holder = document.querySelector(`[data-held="${name}"]`);
+        const stage = holder.querySelector('[data-stage]');
+        const list = holder.querySelector('.picker');
+        const items = [...list.children];
+        const cards = items.map((item) => item.querySelector('a'));
+        let frame = null;
+        const choose = ({ room }) => {
+          const chosen = cards.find((card) => card.dataset.room === room);
+          for (const card of cards) card.classList.toggle('chosen', card === chosen);
+          if (!chosen || chosen.parentElement.hidden || list.scrollWidth <= list.clientWidth) return;
+          const box = chosen.getBoundingClientRect(), shown = list.getBoundingClientRect();
+          if (box.left < shown.left || box.right > shown.right) list.scrollBy({ left: box.left - shown.left - 16, behavior: still ? 'auto' : 'smooth' });
+        };
+        // Before it is started, the room's picture and name on the stage.
+        const point = ({ card }) => {
+          stage.dataset.src = card.dataset.src;
+          stage.querySelector('img')?.setAttribute('src', card.querySelector('img')?.getAttribute('src') ?? '');
+          stage.querySelector('[data-title]').textContent = card.querySelector('b').textContent;
+          choose({ room: card.dataset.room });
+        };
+        const bringIntoSight = () => {
+          const box = stage.getBoundingClientRect();
+          const seen = Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0));
+          if (seen < box.height * 0.75) stage.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+        };
+        const open = ({ src, room }) => {
+          stage.dataset.src = src;
+          choose({ room });
+          onOpen?.({ room });
+          if (!frame) {
+            frame = document.createElement('iframe');
+            frame.title = title;
+            frame.allow = 'fullscreen';
+            stage.replaceChildren(frame);
+            stage.classList.add('started');
+          }
+          frame.src = src;
+          frame.focus({ preventScroll: true });
+          bringIntoSight();
+        };
+        // The room held started, as its picture's button starts it.
+        const start = () => open({ src: stage.dataset.src, room: cards.find((card) => card.classList.contains('chosen'))?.dataset.room });
+        stage.querySelector('[data-start]').addEventListener('click', start);
+        for (const card of cards) {
+          card.addEventListener('click', (event) => {
+            event.preventDefault();
+            open({ src: card.dataset.src, room: card.dataset.room });
+          });
+        }
+        const arrows = [...holder.querySelectorAll('.strip [data-scroll]')];
+        const shut = () => {
+          arrows[0].disabled = list.scrollLeft <= 1;
+          arrows[1].disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
+        };
+        for (const arrow of arrows) {
+          arrow.hidden = false;
+          arrow.addEventListener('click', () => list.scrollBy({ left: Number(arrow.dataset.scroll) * list.clientWidth * 0.8, behavior: still ? 'auto' : 'smooth' }));
+        }
+        list.addEventListener('scroll', shut, { passive: true });
+        addEventListener('resize', shut);
+        // A new order, or another: the cards put in it, the strip back at its start, and, until it is started, its first
+        // room held.
+        const reorder = ({ ordered }) => {
+          list.append(...ordered);
+          list.scrollLeft = 0;
+          const first = ordered.find((item) => !item.hidden);
+          if (!frame && first) point({ card: first.querySelector('a') });
+          shut();
+        };
+        const order = holder.querySelector('[data-order]');
+        const ordered = ({ choice }) => {
+          if (choice === 'shuffled') {
+            const shuffled = [...items];
+            for (let index = shuffled.length - 1; index > 0; index--) {
+              const other = Math.floor(Math.random() * (index + 1));
+              [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+            }
+            return shuffled;
+          }
+          const [key, reversed] = choice.split('-');
+          const at = `at${key[0].toUpperCase()}${key.slice(1)}`;
+          return [...items].sort((first, second) => (reversed ? -1 : 1) * (Number(first.dataset[at]) - Number(second.dataset[at])));
+        };
+        order.closest('label').hidden = false;
+        order.addEventListener('change', () => reorder({ ordered: ordered({ choice: order.value }) }));
+        reorder({ ordered: ordered({ choice: order.value }) });
+        const find = holder.querySelector('[data-find]');
+        find.hidden = false;
+        find.addEventListener('input', () => {
+          const wanted = find.value.trim().toLowerCase();
+          for (const item of items) item.hidden = !item.querySelector('b').textContent.toLowerCase().includes(wanted);
+          list.scrollLeft = 0;
+          shut();
+        });
+        shut();
+        return { stage, open, start, frame: () => frame };
+      };
+      const computer = matchMedia('(any-pointer: fine)').matches;
+      // Asked for less motion, nothing moves of itself, and a scroll jumps rather than glides.
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // The room to play, and under it a room at random, and the way to play it full screen: the room held, started if it
+      // is not, its frame filling the screen; where the browser will not, in the game's own page, as without this.
+      const whole = document.querySelector('[data-whole]');
+      const playing = held({ name: 'play', title: 'A room to play', onOpen: ({ room }) => { whole.href = `play/?room=${room}`; } });
+      whole.addEventListener('click', (event) => {
+        if (!document.fullscreenEnabled) return;
+        event.preventDefault();
+        if (!playing.frame()) playing.start();
+        playing.frame().requestFullscreen().catch(() => { location.href = whole.href; });
+      });
+      const random = document.querySelector('[data-random]');
+      random.hidden = false;
+      random.addEventListener('click', (event) => {
+        event.preventDefault();
+        const ids = random.dataset.random.split(' ');
+        const room = ids[Math.floor(Math.random() * ids.length)];
+        playing.open({ src: `play/?room=${room}&embed`, room });
+      });
+      // On a computer, the game's script and stylesheet are fetched once this page has loaded, as the game's page asks for
+      // them, so that Play or Watch opens it at once. Not on a phone, nor where the browser asks to save data.
+      if (computer && !navigator.connection?.saveData) {
+        addEventListener('load', () => {
+          for (const href of document.querySelector('[data-ahead]').dataset.ahead.split(' ')) {
+            const ahead = document.createElement('link');
+            ahead.rel = 'prefetch';
+            ahead.href = href;
+            ahead.crossOrigin = 'anonymous';
+            document.head.append(ahead);
+          }
+        });
+      }
+
+      // The runs to watch: a room's, a model at a time, as the theater plays them.
+      held({ name: 'watch', title: "A model's run to watch" });
+
+      // On a phone, which cannot play, the note that says so has the way to send this page, at its rooms to play, to open
+      // on a computer: to the share sheet; or where there is none, as on a page not served securely, which a phone offers
+      // neither it nor the clipboard, copied by selecting it; or failing that, shown to copy by hand.
+      const send = document.querySelector('#play [data-send]');
+      const sendLabel = send.textContent;
+      const copied = ({ text }) => {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.readOnly = true;
+        // Out of sight, and too big a font for a phone to zoom in on it as it is selected.
+        Object.assign(field.style, { position: 'fixed', top: '0', opacity: '0', fontSize: '16px' });
+        document.body.append(field);
+        field.select();
+        field.setSelectionRange(0, text.length);
+        const done = document.execCommand('copy');
+        field.remove();
+        return done;
+      };
+      send.hidden = false;
+      send.addEventListener('click', async () => {
+        const url = `${location.origin}${location.pathname}#play`;
+        if (navigator.share) {
+          // Put away unsent, the share sheet says so as an error, which is no fault.
+          await navigator.share({ title: document.title, text: "Flint's rooms, to play on a computer", url }).catch(() => {});
+          return;
+        }
+        const done = navigator.clipboard ? await navigator.clipboard.writeText(url).then(() => true, () => copied({ text: url })) : copied({ text: url });
+        if (!done) { prompt('Copy this link, to open on a computer:', url); return; }
+        send.textContent = 'Link copied';
+        setTimeout(() => { send.textContent = sendLabel; }, 2000);
+      });
+
+      // The film: over it, which room the shot it is at is and its family, which opens that room in the game's own page;
+      // beside it, the way to pause it. It pauses while it is scrolled out of sight, and goes on when it
+      // is back, unless it was paused by hand. Asked for less motion, it waits to be played. A phone turned round, or a
+      // window narrowed or widened past a phone's, is given the film of its new shape, from where the film was, playing
+      // or paused as it was: the films are cut alike (film.json), and a video chooses among its sources only as it loads.
+      // Without this, it plays round and round, unnamed.
+      const film = document.querySelector('.film');
+      const video = film.querySelector('video');
+      const { shots } = JSON.parse(film.querySelector('script').textContent);
+      const caption = film.querySelector('.caption');
+      const pause = film.querySelector('[data-pause]');
+      let named = null;
+      let pausedByHand = still;
+      const name = () => {
+        const time = video.currentTime;
+        const shot = shots.findLast((each) => each.start <= time) ?? shots[0];
+        if (shot === named) return;
+        named = shot;
+        caption.href = shot.href;
+        caption.querySelector('b').textContent = shot.group;
+        caption.querySelector('.who span').textContent = shot.title;
+        // Each caption comes in afresh, as its shot does.
+        caption.classList.remove('fresh');
+        void caption.offsetWidth;
+        caption.classList.add('fresh');
+      };
+      // Named at each frame drawn, so that the caption changes with the cut.
+      const follow = () => { name(); if (!video.paused) requestAnimationFrame(follow); };
+      const said = () => { pause.textContent = video.paused ? 'Play' : 'Pause'; pause.classList.toggle('paused', video.paused); };
+      video.addEventListener('play', () => { said(); follow(); });
+      video.addEventListener('pause', said);
+      video.addEventListener('seeked', name);
+      pause.addEventListener('click', () => {
+        pausedByHand = !video.paused;
+        if (video.paused) video.play().catch(() => {}); else video.pause();
+      });
+      if (still) { video.removeAttribute('autoplay'); video.pause(); }
+      const filmSources = [...video.querySelectorAll('source')];
+      const sourceForWindow = () => filmSources.find((source) =>
+        (!source.media || matchMedia(source.media).matches) && video.canPlayType(source.type));
+      // The film shown, as the video chose it on loading: a window that crosses both shapes' lines at once asks twice.
+      let sourceShown = sourceForWindow();
+      const showFilmForWindow = () => {
+        const sourceWanted = sourceForWindow();
+        if (sourceWanted === sourceShown) return;
+        sourceShown = sourceWanted;
+        const secondsIn = video.currentTime, wasPlaying = !video.paused;
+        video.load();
+        video.addEventListener('loadedmetadata', () => {
+          video.currentTime = secondsIn;
+          if (wasPlaying) video.play().catch(() => {}); else video.pause();
+        }, { once: true });
+      };
+      for (const shapedSource of filmSources.filter((source) => source.media)) {
+        matchMedia(shapedSource.media).addEventListener('change', showFilmForWindow);
+      }
+      new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) video.pause();
+        else if (!pausedByHand) video.play().catch(() => {});
+      }).observe(video);
+      caption.hidden = false;
+      pause.hidden = false;
+      name();
+      said();
+    </script>
+  </body>
+</html>

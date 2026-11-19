@@ -1,0 +1,113 @@
+{
+  "seconds": 87.2,
+  "shots": [
+    {
+      "room": "seesaw-and-roof",
+      "start": 0
+    },
+    {
+      "room": "lamp-and-two-targets",
+      "start": 3.2
+    },
+    {
+      "room": "crane-on-rails",
+      "start": 6.4
+    },
+    {
+      "room": "net-chute",
+      "start": 10.4
+    },
+    {
+      "room": "cellar-slab",
+      "start": 13.6
+    },
+    {
+      "room": "cup-carousel",
+      "start": 16.8
+    },
+    {
+      "room": "swing-gate",
+      "start": 20
+    },
+    {
+      "room": "clockwork-figure",
+      "start": 23.2
+    },
+    {
+      "room": "brace-the-gate",
+      "start": 26.4
+    },
+    {
+      "room": "toggle-lock",
+      "start": 29.6
+    },
+    {
+      "room": "marble-drop",
+      "start": 32.8
+    },
+    {
+      "room": "sledge-and-winch",
+      "start": 36
+    },
+    {
+      "room": "sluice-winch",
+      "start": 39.2
+    },
+    {
+      "room": "floor-jack",
+      "start": 42.4
+    },
+    {
+      "room": "two-anchors",
+      "start": 45.6
+    },
+    {
+      "room": "match-cord",
+      "start": 48.8
+    },
+    {
+      "room": "crock-tray",
+      "start": 52
+    },
+    {
+      "room": "corner-beam",
+      "start": 55.2
+    },
+    {
+      "room": "leaning-pair",
+      "start": 58.4
+    },
+    {
+      "room": "watchtower",
+      "start": 61.6
+    },
+    {
+      "room": "model-village",
+      "start": 64.8
+    },
+    {
+      "room": "three-views",
+      "start": 68
+    },
+    {
+      "room": "corbel",
+      "start": 71.2
+    },
+    {
+      "room": "stair-lamp",
+      "start": 74.4
+    },
+    {
+      "room": "service-lift",
+      "start": 77.6
+    },
+    {
+      "room": "pattern-rack",
+      "start": 80.8
+    },
+    {
+      "room": "tilt-maze",
+      "start": 84
+    }
+  ]
+}

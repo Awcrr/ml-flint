@@ -1,0 +1,15 @@
+{
+  "title": "Benchmarking Embodied Fluid Intelligence",
+  "pdf": null,
+  "bibtex": null,
+  "authors": [
+    { "name": "Boyang Deng", "affiliations": ["Stanford University"], "note": "Work performed during an internship at Apple" },
+    { "name": "Carl Vondrick", "affiliations": ["Apple"] },
+    { "name": "Raja Giryes", "affiliations": ["Apple"] },
+    { "name": "Santhosh Kumar Ramakrishnan", "affiliations": ["Apple"] },
+    { "name": "Kevin Chen", "affiliations": ["Apple"] },
+    { "name": "Gordon Wetzstein", "affiliations": ["Stanford University"], "newLine": true },
+    { "name": "Philipp Krähenbühl", "affiliations": ["Apple"] },
+    { "name": "Vladlen Koltun", "affiliations": ["Apple"] }
+  ]
+}
