@@ -29,6 +29,7 @@
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%232c2622' stroke-width='2'/%3E%3C/svg%3E");
   --sand: #f1e7d4;
   --goal: #f2a03d;
+  --highlight: #a3540a;
   --teal: #4fb0a5;
   --yellow: #f0c04a;
   --coral: #e5674f;
@@ -60,6 +61,7 @@
     --hairline-strong: rgba(255, 250, 242, 0.32);
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e9e1d2' stroke-width='2'/%3E%3C/svg%3E");
     --sand: #2e2723;
+    --highlight: var(--goal);
   }
 }
 body { margin: 0; }
@@ -70,15 +72,19 @@ a { color: var(--heading); text-underline-offset: 3px; }
 a:focus-visible, .button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 h2 { margin: 0 0 18px; color: var(--heading); font-size: 2rem; line-height: 1.2; }
 h3 { margin: 0 0 6px; color: var(--heading); font-size: 1.2rem; }
-code, pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* A mark raised over a line (an affiliation's number, a note's) leaves the line as tall as the others. */
+sup { line-height: 0; }
 
 /* The opening: the film, filling the window but never more than its own shape, and over its foot, on a band of the
-   wall that the film shows through, the paper's title, authors and affiliations on the left, and the ways to the room
-   to play, the paper and the source on the right, the way to play over the other two: a visitor sees whose work it is
-   before scrolling. Over the film's top, the caption of the shot playing in one corner and the way to pause it in the
-   other. All of it keeps the same distance from the film's sides. The title and its buttons stand together in the page
-   (.headline), for a phone's (below); here the title stands over the authors, and the buttons beside them both, in the
-   middle of them, with as much over as under the title and authors where the buttons are the taller. */
+   wall that the film shows through, the paper's title, authors and affiliations on the left, and on the right the ways
+   to the paper, the code, the environments to play, the agents' runs to watch and the citation: a visitor sees whose
+   work it is before scrolling. The buttons stand two by two, the way to play, the accent, across the middle of them
+   (on a computer only, which can play). Over the film's top, the caption of the shot playing in one corner and the
+   way to pause it in the other. All of it keeps the same distance from the film's sides. The title and its buttons
+   stand together in the page (.headline), for a phone's (below); here the title stands over the authors, and the
+   buttons beside them both, in the middle of them, with as much over as under the title and authors where the buttons
+   are the taller. */
 .opening { --inset-x: clamp(16px, 4vw, 56px); --inset-y: clamp(16px, 3vw, 40px); position: relative; height: min(100svh, 62.5vw); min-height: 600px; overflow: hidden; background: var(--ink); }
 .trailer { position: absolute; inset: 0; }
 .byline { position: absolute; inset: auto 0 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto 1fr; align-items: center; column-gap: 48px; padding: 20px var(--inset-x) 24px; background: var(--band); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
@@ -88,17 +94,24 @@ code, pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 .byline .actions { grid-area: 1 / 2 / -1; }
 .byline .title { margin: 0 0 6px; color: var(--heading); font-size: 1.9rem; font-weight: 800; line-height: 1.2; text-wrap: balance; }
 .byline .authors { margin: 0 0 4px; color: var(--heading); font-size: 1rem; font-weight: 600; line-height: 1.45; }
-.byline .affiliations { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+/* The affiliations in the words' own ink, as the paper sets them, legible over whatever the film shows through the
+   band; smaller than the names, and not bold, they still rank below them. */
+.byline .affiliations { margin: 0; color: var(--text); font-size: 0.85rem; line-height: 1.4; }
 .byline .actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .byline .actions .computer { grid-column: 1 / -1; }
 .byline .button { padding: 8px 20px; font-size: 1rem; text-align: center; box-shadow: 0 4px 0 var(--ink); }
-/* A name, an affiliation or a note is never broken across lines, the lines are kept even, and its marks sit small
-   beside it. The names stand apart, with no commas between them, and a break starts a new line of them: each name
-   holds its half of the gap on either side, and the line gives back the half at its ends. */
-.byline .authors, .citation .authors { margin-inline: -0.7em; }
-.authors span { display: inline-block; margin-inline: 0.7em; }
+/* A button's icon, drawn in its word's ink, as tall as its letters. */
+.button .icon { width: 1em; height: 1em; margin-right: 0.4em; vertical-align: -0.125em; }
+/* The authors as the paper has them, a comma after each but the last. A name, with its marks and its comma, is kept
+   whole on a line, and wraps as words do only where it is longer than a whole line, as in a wide font on the
+   narrowest phones; an affiliation is never broken across lines. The lines break between them and are kept even, and
+   a break starts a new line of names. The marks sit small beside the names. A note (the internship) is a phrase
+   rather than a name, and may be longer than a phone is wide: it goes whole onto a line of its own where it does not
+   fit on the line it would start, and wraps as words do only where even that line is too short, its mark kept with
+   its first word. */
 .authors, .affiliations { text-wrap: balance; }
-.authors span, .affiliations span { white-space: nowrap; }
+.affiliations span { white-space: nowrap; }
+.authors span, .affiliations .remark { display: inline-block; white-space: normal; }
 .authors sup, .affiliations sup { margin-left: 1px; font-size: 0.7em; }
 .floor { border-top: 14px solid var(--skirting); box-shadow: inset 0 2px 0 rgba(44, 38, 34, 0.18); background: repeating-linear-gradient(90deg, transparent 0 116px, var(--plank) 116px 120px), var(--floor); }
 .lead { font-size: 1.2rem; line-height: 1.6; }
@@ -173,25 +186,97 @@ code, pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 .strip [data-scroll="1"] { right: -20px; }
 .more { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 22px 0 0; font-weight: 600; }
 
-/* The paper (paper.json, filled in by build.ts), at the end of the page as a reference is: a card with its title, its
-   authors on one line and their affiliations under them, and its links. */
-.citation { max-width: 880px; box-sizing: border-box; padding: 24px 28px; border: 3px solid var(--ink); border-radius: 16px; background: var(--surface); }
-.citation p { margin: 0 0 6px; }
-.citation .title { color: var(--heading); font-size: 1.15rem; font-weight: 700; }
-.citation .affiliations { margin: 0; color: var(--muted); font-size: 0.9rem; }
-.citation .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-.citation .button { padding: 8px 18px; font-size: 0.9rem; }
+/* The way to the paper before there is one (build.ts): the button drawn dashed and flat, pressing no further, and
+   saying "soon" small beside its word. */
 .button.soon { border-style: dashed; border-color: var(--heading); background: transparent; color: var(--muted); box-shadow: none; cursor: default; }
 .button.soon:hover, .button.soon:active { transform: none; box-shadow: none; }
-#bibtex { margin: 18px 0 0; padding: 18px 22px; border-radius: 14px; background: var(--ink); color: var(--paper); text-align: left; white-space: pre-wrap; }
+.button.soon small { margin-left: 0.15em; font-size: 0.72em; font-weight: 600; }
+/* The paper's BibTeX entry (build.ts), last on the page, as a reference is: in a box of the ink as wide as its longest
+   line, up to the column's width, at about the size of the lab's other entries, so that on a computer its lines stand
+   as they are written; a line too long for the box goes on under its field's value, and only a word longer than a
+   whole line is broken. With the page's script, a pill in its top corner copies it, the first lines running short of
+   the pill rather than under it. */
+.bibtex { position: relative; width: fit-content; max-width: 100%; }
+#bibtex { padding: 18px 22px; border-radius: 14px; background: var(--ink); color: var(--paper); font-size: 0.75rem; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+#bibtex .line { display: block; padding-left: 15ch; text-indent: -15ch; }
+.bibtex .copy { position: absolute; top: 12px; right: 12px; z-index: 1; width: 6.5rem; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--hairline); color: var(--heading); font: inherit; font-size: 0.8rem; font-weight: 700; line-height: 1.4; cursor: pointer; }
+.bibtex .copy:hover { box-shadow: inset 0 0 0 2px var(--hairline-strong); }
+.bibtex .copy:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.bibtex .copy:not([hidden]) + #bibtex::before { content: ''; float: right; width: 6.5rem; height: 1.75rem; }
+/* Each author's name in the entry is kept whole on a line, with the "and" after it. */
+.bibtex .name { white-space: nowrap; }
+/* Words for a screen reader alone, such as that the entry was copied. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The results figure (chart.ts, which build.ts puts in the page): the paper's two plots of solve rate by release date,
+   on a card of the page's, side by side where each has room and one over the other where not. chart.ts draws each plot
+   three times, wide, middling and narrow, and the width a plot has chooses which is shown, so that its words keep
+   about the page's size and clear of each other; where a browser cannot say how wide a plot is, the wide one, scaled.
+   The marks are in the paper's colours and shapes, ringed in the card's colour as the paper's are in white, and its
+   words in the page's inks, each label haloed in the card's colour over the lines it lies on. With the page's script,
+   a model hovered, focused or tapped is marked in both plots, the others dimmed, and a note over its point gives its
+   rates. */
+.chart { --chart-ground: var(--surface); container: chart / inline-size; position: relative; margin: 0; }
+.chart .panels { display: grid; grid-template-columns: minmax(0, 570px); justify-content: center; gap: 28px 32px; padding: 22px 20px 14px; border: 3px solid var(--ink); border-radius: 16px; background: var(--chart-ground); }
+@container chart (min-width: 900px) { .chart .panels { grid-template-columns: 1fr 1fr; } }
+@container chart (max-width: 499px) { .chart .panels { gap: 22px; padding: 14px 8px 8px; border-width: 2px; border-radius: 12px; } }
+.chart .panel { container: chart-panel / inline-size; min-width: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .medium, .chart .narrow { display: none; }
+@container chart-panel (max-width: 499px) { .chart .wide { display: none; } .chart .medium { display: block; } }
+@container chart-panel (max-width: 379px) { .chart .medium { display: none; } .chart .narrow { display: block; } }
+.chart text { fill: var(--text); }
+.chart .title { fill: var(--heading); font-weight: 700; }
+.chart .tick, .chart .axis-label, .chart .human-label { fill: var(--muted); }
+.chart .grid { stroke: var(--hairline); }
+.chart .axis { stroke: var(--hairline-strong); }
+/* The highest solve rate to each date, solid, and the human testers', dashed and lighter, both grey as the paper's are. */
+.chart .record { fill: none; stroke: var(--muted); stroke-width: 2.25; stroke-linejoin: round; }
+.chart .human { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: 0.75; }
+.chart .label, .chart .human-label { paint-order: stroke; stroke: var(--chart-ground); stroke-width: 3.5px; stroke-linejoin: round; }
+.chart .dagger { font-size: 0.8em; }
+.chart .mark { fill: var(--model); stroke: var(--chart-ground); stroke-width: 1.25; }
+/* Each point is reached by a ring wider than its mark, for a finger or the pointer, which the keyboard's focus draws as
+   the page draws its other focus rings, 3px in its blue, at any size of plot. A label, which listens for clicks
+   (index.html's script), is not lit up when tapped, as a link would be. */
+.chart .hit { fill: transparent; }
+.chart .label { -webkit-tap-highlight-color: transparent; }
+.chart .point { outline: none; }
+.chart .point:focus-visible .hit { stroke: var(--blue); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+/* By night, the colours that the paper chose for white paper and that would be lost on the dark card, lighter in the
+   same hues, as are the ones beside them in their families (Gemini, Claude Opus), to stay a step apart: each at least
+   3.3 to 1 against the card. The paper's own colours are results.json's. */
+@media (prefers-color-scheme: dark) {
+  .chart { --chart-neon: #49c3c1; --chart-argon: #499391; --chart-astra: #4182e6; --chart-opus55: #d55646; --chart-sonnet55: #b25eba; --chart-opus: #ff8673; --chart-opus48: #ffbfb4; }
+}
+.chart [data-model] { transition: opacity 0.15s ease; }
+.chart.dim [data-model]:not(.on) { opacity: 0.18; }
+/* The note over a point: its model, by its mark, and its rates at both limits, on a card of the page's. */
+.chart .tip { position: absolute; z-index: 2; left: 0; top: 0; padding: 7px 12px 8px; border: 2px solid var(--ink); border-radius: 10px; background: var(--surface); box-shadow: 0 3px 0 var(--ink); color: var(--text); font-size: 0.8rem; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.chart .tip b { display: flex; align-items: center; gap: 7px; margin-bottom: 1px; color: var(--heading); }
+.chart .tip svg { flex: none; width: 14px; height: 14px; overflow: visible; }
+.chart .tip span { display: block; font-variant-numeric: tabular-nums; }
+.chart figcaption { max-width: 46em; margin-top: 14px; font-size: 0.9rem; line-height: 1.5; }
+.chart figcaption p { margin: 0; text-wrap: pretty; }
+/* The dagger's note, smaller than the caption but in its ink, as a footnote is, legible on the wall. */
+.chart .footnote { margin-top: 6px; font-size: 0.8rem; }
+.chart .footnote sup { margin-right: 1px; font-size: 0.75em; }
+@media (prefers-reduced-motion: reduce) {
+  .chart [data-model] { transition: none; }
+}
 
 /* Sections. */
 main section { max-width: 1180px; margin: 0 auto; padding: 80px 32px 0; }
-main section > p { max-width: 46em; }
+/* A paragraph does not end on a word alone, where the browser can help it. */
+main section > p { max-width: 46em; text-wrap: pretty; }
+/* The abstract's two solve rates and its words in bold, in a shade of the accent dark enough to read on the wall, or
+   where the wall is dark, the accent itself. */
+.highlight { color: var(--highlight); font-weight: 600; }
+#abstract strong { color: var(--highlight); }
 main section:last-child { padding-bottom: 96px; }
 pre { overflow-x: auto; margin: 0; padding: 18px 0; font-size: 0.85rem; line-height: 1.6; }
-/* The page ends on the floor, bare. */
-footer.floor { height: 56px; }
+/* The page ends on the floor. */
+.floor { min-height: 56px; }
 
 /* Only on a computer, which can play, or only where there is no mouse to play with. */
 .phone { display: none; }
@@ -204,6 +289,13 @@ footer.floor { height: 56px; }
 .note p { margin: 0; }
 .note .button { margin-top: 14px; padding: 8px 18px; font-size: 0.95rem; }
 
+/* A computer's window only a little wider than a phone's layout, where the buttons beside the title would leave the
+   authors a column too narrow for their second line of names (paper.json's newLine), parting one name from the rest:
+   the buttons a little narrower, and nearer the words. */
+@media (min-width: 881px) and (max-width: 1000px) {
+  .byline { column-gap: 32px; }
+  .byline .button { padding: 8px 14px; }
+}
 @media (max-width: 880px) {
   :root { font-size: 17px; }
   /* The film above, at its own shape, and the title under it, in the middle, with its buttons under it, smaller than a
@@ -223,6 +315,7 @@ footer.floor { height: 56px; }
   .byline .button { padding: 5px 16px; border-width: 2px; border-radius: 11px; font-size: 0.9rem; box-shadow: 0 3px 0 var(--ink); }
   .byline .button:hover { box-shadow: 0 5px 0 var(--ink); }
   .byline .button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  .byline .button.soon, .byline .button.soon:hover, .byline .button.soon:active { transform: none; box-shadow: none; }
   /* Started, the theater stacks its view, timeline and words, and fills the screen but for a strip of the page round
      it, to scroll by; until then, the room's picture at its own shape. */
   [data-held="watch"] .stage { aspect-ratio: 16 / 10; }
@@ -241,6 +334,37 @@ footer.floor { height: 56px; }
    (paper.json's newLine) would leave a name alone on each side of it, so the names run on as one list. */
 @media (max-width: 600px) {
   .authors br { display: none; }
+}
+/* Narrower still, where the band's buttons no longer fit on one line, they stand two by two, as on a computer's band:
+   on a phone, under 480px; on a computer, whose five, the way to play among them, need more room, under 640px. */
+@media (max-width: 480px), (max-width: 640px) and (any-pointer: fine) {
+  .byline .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 9rem)); justify-content: center; }
+}
+/* As narrow as a phone held upright, the pill that copies the BibTeX entry over the entry rather than beside its first
+   lines, which it would leave too short to hold a name whole; a line too long for the box going on a little in from
+   its field's name, the authors' lines after the first too, their indent drawn as nothing (but still there to copy, as
+   a selection copies only what is drawn), and a name broken only where it is longer than a whole line. The entry's
+   size no more than a 24th of the width inside its box (the page's, less 76px of the section's padding and its own),
+   so that its longest line, the longest name and its "and" 4 characters in, 38 in all, fits even in SF Mono, the
+   widest of the phones' fonts, whose characters are each 0.618 of its size wide (38 times 0.618 is 23.5). The order
+   menu under its caption, the toolbar's whole width, so that the longest order fits. */
+@media (max-width: 480px) {
+  #bibtex { padding: 14px 16px; font-size: min(0.75rem, (100vw - 76px) / 24); }
+  .bibtex .copy:not([hidden]) + #bibtex { padding-top: 48px; }
+  .bibtex .copy:not([hidden]) + #bibtex::before { content: none; }
+  #bibtex .line { padding-left: 4ch; text-indent: -4ch; }
+  #bibtex .line.continued { text-indent: 0; }
+  #bibtex .indent { font-size: 0; }
+  .bibtex .name { display: inline-block; white-space: normal; text-indent: 0; }
+  .order { flex-wrap: wrap; gap: 6px 10px; }
+  .order > span { flex-basis: 100%; }
+}
+/* The narrowest phones: the entry smaller still, and no more than a 24th of the width inside its box (here the page's
+   less 68px), so that the longest name fits a line, and the order menu's padding and words a little smaller, so that
+   its longest order fits. */
+@media (max-width: 359px) {
+  #bibtex { padding-inline: 12px; font-size: min(0.66rem, (100vw - 68px) / 24); }
+  .order select { padding-left: 12px; padding-right: 32px; background-position: right 12px center; font-size: 0.85rem; }
 }
 /* A phone held upright: its own film (film-portrait.mp4), filmed 9 by 16 with room over and under what moves, filling the
    first screen as a desktop's fills the window, never past its own shape; over its foot, on the band of the wall that the

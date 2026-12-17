@@ -6,13 +6,17 @@
 
 <html lang="en">
   <!--
-    The website's front page, in the order a visitor comes to it: the film of the rooms working, filling the window,
-    with the paper's title and authors and the ways to the room to play, the paper and the source over its foot, a
-    room to play in the page and the rooms to choose from, the models' runs to watch in the page, a room and a model
-    at a time, and the paper. website/build.ts fills in each name in double braces: the rooms' count, the film and
-    its captions, the repository's address, the rooms to watch (theater/), and the paper (paper.json): its title, its
-    authors and their affiliations, its card, and its own address, or its card's until there is a PDF; and the orders
-    the rooms can come in, which orders.json gives. It puts the game beside the page, in play/.
+    The website's front page, in the order a visitor comes to it: the film of the environments working, filling the
+    window, with the paper's title and authors and the ways to the paper, the code, the environments to play, the
+    agents' runs to watch and the citation over its foot; the abstract; the figure of the paper's results; an
+    environment to play in the page and the environments to choose from; the agents' runs to watch in the page, an
+    environment and a model at a time; the paper's BibTeX entry to cite it by; and the floor the page ends on.
+    website/build.ts fills in each name in double braces: the count of the environments, the film and its captions, the
+    paper (paper.json): its title, its authors and their affiliations, the band's buttons, among them the way to the
+    paper and the code, its abstract and its BibTeX entry; the figure of its results, which chart.ts draws from
+    results.json; the environments to play and to watch (theater/), the models the theater has and how many the paper
+    evaluated; and the orders the environments can come in, which orders.json gives. It puts the game beside the page,
+    in play/.
   -->
   <head>
     <meta charset="utf-8" />
@@ -20,11 +24,13 @@
     <!-- Light or dark as the system is (style.css), from the first paint. -->
     <meta name="color-scheme" content="light dark" />
     <title>Flint: {{paperTitle}}</title>
-    <meta name="description" content="A benchmark for embodied fluid intelligence: {{rooms}} small first-person puzzle rooms built from levers, pulleys, gears, springs, water, mirrors and circuits. Play them yourself in the browser, and watch AI models play them, from their own eyes." />
+    <meta name="description" content="Flint is a benchmark for embodied fluid intelligence: {{environments}} immersive three-dimensional environments whose mechanisms and objectives must be inferred by acting in them." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Flint: {{paperTitle}}" />
-    <meta property="og:description" content="{{rooms}} small first-person puzzle rooms, for people to play in the browser and AI models to play through a harness." />
+    <meta property="og:description" content="Flint comprises {{environments}} immersive three-dimensional environments for embodied fluid intelligence. The success rate of frontier models went from 25.6% to 98.1% in six months; human testers solved 92.9% on average." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Flint: {{paperTitle}}" />
+    <meta name="twitter:description" content="Flint comprises {{environments}} immersive three-dimensional environments for embodied fluid intelligence. The success rate of frontier models went from 25.6% to 98.1% in six months; human testers solved 92.9% on average." />
     {{preview}}
     <link rel="icon" href="favicon.svg" />
     <link rel="stylesheet" href="style.css" />
@@ -38,9 +44,7 @@
         <div class="headline">
           <h1 class="title">{{paperTitle}}</h1>
           <div class="actions">
-            <a class="button computer" href="#play">Play in your browser <span aria-hidden="true">↓</span></a>
-            <a class="button go" href="{{paperLink}}">Paper</a>
-            <a class="button" href="{{repository}}">GitHub</a>
+            {{actions}}
           </div>
         </div>
         <div class="credits">
@@ -50,29 +54,50 @@
     </header>
 
     <main>
+      <section id="abstract">
+        <p>{{abstract}}</p>
+      </section>
+
+      <section id="results">
+        {{results}}
+      </section>
+
       <section id="play">
-        <h2>Play Yourself</h2>
+        <h2>Play the environments</h2>
         <p class="lead">
-          Fluid intelligence is working out a problem that no experience has prepared you for. Flint tests it with
-          immersive first&#8209;person rooms. Can you figure out the goals and mechanisms in the rooms just by looking and
-          trying?
+          Each Flint environment is a physical puzzle, built from parts such as pulleys, gears, springs, and mirrors. Its
+          goal is usually not stated and must be inferred from the environment itself. Coding agents built the
+          {{environments}} environments from a library of 50 kinds of parts; other agents tested each environment
+          adversarially to eliminate shortcuts, and human playtesters played every one. Every environment can be played
+          here, with the same controls as the agents.
         </p>
         <div class="phone note">
-          <p>Flint is played with a mouse and keyboard. Send this page to a computer to play there, or watch the models play below.</p>
+          <p>The environments are played with a mouse and keyboard. Send this page to a computer to play them there, or watch the agents below.</p>
           <button type="button" class="button go" data-send hidden>Send to a computer</button>
         </div>
         {{play}}
       </section>
 
       <section id="watch">
-        <h2>Watch The Models</h2>
+        <h2>Watch the agents</h2>
+        <p class="lead">
+          Each episode here is an evaluation run from the paper, replayed in its environment as the agent played it.
+          {{theaterCount}} of the {{evaluatedCount}} evaluated models are shown: {{theaterModels}}.
+        </p>
         {{watch}}
       </section>
 
-      {{paper}}
+      <section id="citation">
+        <h2>Citation</h2>
+        <div class="bibtex">
+          <button type="button" class="copy" data-copy hidden>Copy</button>
+          <pre id="bibtex"><code>{{bibtex}}</code></pre>
+          <span class="unseen" aria-live="polite" data-copy-said></span>
+        </div>
+      </section>
     </main>
 
-    <footer class="floor"></footer>
+    <div class="floor" aria-hidden="true"></div>
 
     <script>
       // A room held in the page: its picture with the way to start it, and once started, the game itself in a frame. Under
@@ -184,24 +209,31 @@
       const computer = matchMedia('(any-pointer: fine)').matches;
       // Asked for less motion, nothing moves of itself, and a scroll jumps rather than glides.
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // Text copied by selecting it, out of sight, where the clipboard is not to be had (as on a page not served
+      // securely, which offers no clipboard): whether it was.
+      const copied = ({ text }) => {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.readOnly = true;
+        // Out of sight, and too big a font for a phone to zoom in on it as it is selected.
+        Object.assign(field.style, { position: 'fixed', top: '0', opacity: '0', fontSize: '16px' });
+        document.body.append(field);
+        field.select();
+        field.setSelectionRange(0, text.length);
+        const done = document.execCommand('copy');
+        field.remove();
+        return done;
+      };
 
-      // The room to play, and under it a room at random, and the way to play it full screen: the room held, started if it
-      // is not, its frame filling the screen; where the browser will not, in the game's own page, as without this.
+      // The environment to play, and under it the way to play it full screen: the one held, started if it is not, its
+      // frame filling the screen; where the browser will not, in the game's own page, as without this.
       const whole = document.querySelector('[data-whole]');
-      const playing = held({ name: 'play', title: 'A room to play', onOpen: ({ room }) => { whole.href = `play/?room=${room}`; } });
+      const playing = held({ name: 'play', title: 'An environment to play', onOpen: ({ room }) => { whole.href = `play/?room=${room}`; } });
       whole.addEventListener('click', (event) => {
         if (!document.fullscreenEnabled) return;
         event.preventDefault();
         if (!playing.frame()) playing.start();
         playing.frame().requestFullscreen().catch(() => { location.href = whole.href; });
-      });
-      const random = document.querySelector('[data-random]');
-      random.hidden = false;
-      random.addEventListener('click', (event) => {
-        event.preventDefault();
-        const ids = random.dataset.random.split(' ');
-        const room = ids[Math.floor(Math.random() * ids.length)];
-        playing.open({ src: `play/?room=${room}&embed`, room });
       });
       // On a computer, the game's script and stylesheet are fetched once this page has loaded, as the game's page asks for
       // them, so that Play or Watch opens it at once. Not on a phone, nor where the browser asks to save data.
@@ -217,33 +249,20 @@
         });
       }
 
-      // The runs to watch: a room's, a model at a time, as the theater plays them.
-      held({ name: 'watch', title: "A model's run to watch" });
+      // The runs to watch: an environment's, a model at a time, as the theater plays them.
+      held({ name: 'watch', title: 'An agent’s episode to watch' });
 
-      // On a phone, which cannot play, the note that says so has the way to send this page, at its rooms to play, to open
-      // on a computer: to the share sheet; or where there is none, as on a page not served securely, which a phone offers
-      // neither it nor the clipboard, copied by selecting it; or failing that, shown to copy by hand.
+      // On a phone, which cannot play, the note that says so has the way to send this page, at its environments to play,
+      // to open on a computer: to the share sheet; or where there is none, as on a page not served securely, which a
+      // phone offers neither it nor the clipboard, copied by selecting it; or failing that, shown to copy by hand.
       const send = document.querySelector('#play [data-send]');
       const sendLabel = send.textContent;
-      const copied = ({ text }) => {
-        const field = document.createElement('textarea');
-        field.value = text;
-        field.readOnly = true;
-        // Out of sight, and too big a font for a phone to zoom in on it as it is selected.
-        Object.assign(field.style, { position: 'fixed', top: '0', opacity: '0', fontSize: '16px' });
-        document.body.append(field);
-        field.select();
-        field.setSelectionRange(0, text.length);
-        const done = document.execCommand('copy');
-        field.remove();
-        return done;
-      };
       send.hidden = false;
       send.addEventListener('click', async () => {
         const url = `${location.origin}${location.pathname}#play`;
         if (navigator.share) {
           // Put away unsent, the share sheet says so as an error, which is no fault.
-          await navigator.share({ title: document.title, text: "Flint's rooms, to play on a computer", url }).catch(() => {});
+          await navigator.share({ title: document.title, text: 'Flint’s environments, to play on a computer', url }).catch(() => {});
           return;
         }
         const done = navigator.clipboard ? await navigator.clipboard.writeText(url).then(() => true, () => copied({ text: url })) : copied({ text: url });
@@ -252,9 +271,144 @@
         setTimeout(() => { send.textContent = sendLabel; }, 2000);
       });
 
+      // The paper's BibTeX entry, copied by its button: to the clipboard; where the browser refuses it, by selecting it
+      // out of sight, as the link is above; or failing that, selected in its box, to copy by hand. For a moment the
+      // button says which, and the page says so aloud, afresh at each press, which a screen reader would not repeat
+      // were the words left as they were. Without this, there is no button, and the entry is there to select.
+      const copy = document.querySelector('[data-copy]');
+      const entry = document.querySelector('#bibtex');
+      const copySaid = document.querySelector('[data-copy-said]');
+      const copyLabel = copy.textContent;
+      let copyShown = null;
+      copy.hidden = false;
+      copy.addEventListener('click', async () => {
+        const text = entry.textContent;
+        const done = navigator.clipboard ? await navigator.clipboard.writeText(text).then(() => true, () => copied({ text })) : copied({ text });
+        // Back on the button, which copying out of sight took the focus from, before the entry is selected, which
+        // focusing the button would undo.
+        copy.focus({ preventScroll: true });
+        if (!done) getSelection().selectAllChildren(entry);
+        copy.textContent = done ? 'Copied' : 'Selected';
+        copySaid.textContent = '';
+        setTimeout(() => { copySaid.textContent = done ? 'BibTeX entry copied' : 'BibTeX entry selected for copying'; }, 50);
+        clearTimeout(copyShown);
+        copyShown = setTimeout(() => { copy.textContent = copyLabel; copySaid.textContent = ''; }, 1500);
+      });
+
+      // The results figure (chart.ts): a model's point hovered, focused or tapped, or its name hovered or tapped, marks
+      // the model in both plots, the others dimmed, and a note over the point names the model and gives its solve rates
+      // at both limits; the pointer leaving, focus leaving, a tap elsewhere or Escape, wherever the focus is, puts the
+      // figure back. The note stands where it is put, and the dimming fades only where motion is not asked to be less
+      // (style.css). Each point's own title, which a browser would show beside the note, becomes its name for a screen
+      // reader instead. Without this, each point names its rate in its title. In a block of its own, as it is not
+      // needed elsewhere.
+      {
+        const chart = document.querySelector('[data-chart]');
+        const data = chart?.querySelector('script[type="application/json"]');
+        if (chart && data) {
+          const { models } = JSON.parse(data.textContent);
+          const tip = document.createElement('div');
+          tip.className = 'tip';
+          tip.hidden = true;
+          tip.setAttribute('aria-hidden', 'true');
+          chart.append(tip);
+          for (const point of chart.querySelectorAll('.point')) {
+            const title = point.querySelector('title');
+            if (!title) continue;
+            point.setAttribute('aria-label', title.textContent);
+            title.remove();
+          }
+          let shown = null;
+          const mark = ({ key }) => {
+            for (const element of chart.querySelectorAll('[data-model]')) element.classList.toggle('on', element.dataset.model === key);
+            chart.classList.toggle('dim', key !== null);
+          };
+          const hide = () => {
+            if (shown === null) return;
+            shown = null;
+            tip.hidden = true;
+            mark({ key: null });
+          };
+          // The note, its model's mark beside its name, over the point, or under it where there is no room over it in the
+          // point's own row of the card (where the plots stand one over the other, the lower one's ends at the plot over
+          // it), and kept inside the card, clear of its border.
+          const show = ({ key, point }) => {
+            const model = models[key];
+            const shape = point?.querySelector('.mark');
+            if (!model || !shape) return;
+            if (shown !== key) {
+              shown = key;
+              mark({ key });
+              const swatch = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              swatch.setAttribute('viewBox', '-8 -8 16 16');
+              swatch.style.setProperty('--model', point.style.getPropertyValue('--model'));
+              swatch.append(shape.cloneNode());
+              const name = document.createElement('b');
+              name.append(swatch, model.name);
+              tip.replaceChildren(name, ...model.rates.map((rate) => Object.assign(document.createElement('span'), { textContent: rate })));
+            }
+            tip.hidden = false;
+            const box = shape.getBoundingClientRect(), frame = chart.getBoundingClientRect();
+            const panel = point.closest('.panel').getBoundingClientRect(), before = point.closest('.panel').previousElementSibling?.getBoundingClientRect();
+            const ceiling = before && before.bottom <= panel.top ? before.bottom : frame.top;
+            const left = Math.max(Math.min(box.left + box.width / 2 - frame.left - tip.offsetWidth / 2, frame.width - tip.offsetWidth - 8), 8);
+            // A note stands over its point, or over the point's name where that stands over the point, rather than half
+            // covering the name.
+            const label = point.closest('svg').querySelector(`.label[data-model="${key}"]`)?.getBoundingClientRect();
+            const above = label && label.bottom <= box.top + 1 && label.right > box.left - 40 && label.left < box.right + 40;
+            const over = (above ? label.top - 6 : box.top - 10) - tip.offsetHeight;
+            tip.style.left = `${left}px`;
+            tip.style.top = `${over >= ceiling ? over - frame.top : box.bottom - frame.top + 10}px`;
+          };
+          // What a pointer is on: a point, or a model's name, which stands for its point in the same plot.
+          const pointOf = ({ element }) => {
+            const target = element?.closest?.('[data-model]');
+            if (!target || !chart.contains(target)) return null;
+            return target.classList.contains('point') ? target : target.closest('svg')?.querySelector(`.point[data-model="${target.dataset.model}"]`) ?? null;
+          };
+          // Off a point, the note goes, unless the keyboard is on one, whose note comes back.
+          const rest = () => {
+            const focused = pointOf({ element: document.activeElement });
+            if (focused) show({ key: focused.dataset.model, point: focused }); else hide();
+          };
+          chart.addEventListener('pointerover', (event) => {
+            const point = pointOf({ element: event.target });
+            if (point) show({ key: point.dataset.model, point });
+          });
+          // A finger lifted leaves its note until the next tap; the mouse takes it with it.
+          chart.addEventListener('pointerout', (event) => {
+            if (event.pointerType !== 'mouse' || pointOf({ element: event.relatedTarget })?.dataset.model === shown) return;
+            rest();
+          });
+          document.addEventListener('pointerdown', (event) => { if (shown !== null && !pointOf({ element: event.target })) hide(); });
+          // A name listens for clicks, so that a tap on it stays on it. A browser may move a tap on what does not
+          // respond to taps to what does nearby, such as another model's point: Chromium moves the whole tap, and
+          // WebKit, as in Safari, its click alone. The click shows the name's note again, as the mousedown before it may
+          // take the focus off a point, whose focusout hides the note.
+          for (const label of chart.querySelectorAll('.label')) {
+            label.addEventListener('click', () => {
+              const point = pointOf({ element: label });
+              if (point) show({ key: point.dataset.model, point });
+            });
+          }
+          chart.addEventListener('focusin', (event) => {
+            const point = pointOf({ element: event.target });
+            if (point) show({ key: point.dataset.model, point });
+          });
+          chart.addEventListener('focusout', (event) => { if (!pointOf({ element: event.relatedTarget })) hide(); });
+          // Escape takes the note away wherever the focus is, as it may be shown by the pointer alone.
+          document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+          // A window resized may draw the plots at another size, without the point the note was over. Only a change of
+          // width can, not one of height alone, as when a phone's toolbar hides as the page scrolls.
+          let chartWidth = innerWidth;
+          addEventListener('resize', () => { if (innerWidth !== chartWidth) { chartWidth = innerWidth; hide(); } });
+        }
+      }
+
       // The film: over it, which room the shot it is at is and its family, which opens that room in the game's own page;
-      // beside it, the way to pause it. It pauses while it is scrolled out of sight, and goes on when it
-      // is back, unless it was paused by hand. Asked for less motion, it waits to be played. A phone turned round, or a
+      // beside it, the way to pause it, named to a screen reader as the film's, apart from the band's way to play the
+      // environments. It pauses while it is scrolled out of sight, and goes on when it is back, unless it was paused by
+      // hand. Asked for less motion, it waits to be played. A phone turned round, or a
       // window narrowed or widened past a phone's, is given the film of its new shape, from where the film was, playing
       // or paused as it was: the films are cut alike (film.json), and a video chooses among its sources only as it loads.
       // Without this, it plays round and round, unnamed.
@@ -280,7 +434,11 @@
       };
       // Named at each frame drawn, so that the caption changes with the cut.
       const follow = () => { name(); if (!video.paused) requestAnimationFrame(follow); };
-      const said = () => { pause.textContent = video.paused ? 'Play' : 'Pause'; pause.classList.toggle('paused', video.paused); };
+      const said = () => {
+        pause.textContent = video.paused ? 'Play' : 'Pause';
+        pause.setAttribute('aria-label', video.paused ? 'Play the film' : 'Pause the film');
+        pause.classList.toggle('paused', video.paused);
+      };
       video.addEventListener('play', () => { said(); follow(); });
       video.addEventListener('pause', said);
       video.addEventListener('seeked', name);
