@@ -3,7 +3,7 @@
   "year": 2027,
   "venue": "ICLR",
   "citationKey": "Deng2027",
-  "arxiv": null,
+  "arxiv": "2612.29393",
   "pdf": null,
   "authors": [
     { "name": "Boyang Deng", "affiliations": ["Apple", "Stanford University"], "note": "Work performed during an internship at Apple" },
