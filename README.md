@@ -3,6 +3,7 @@
 # Flint: Benchmarking Embodied Fluid Intelligence
 
 [![Project Page](https://img.shields.io/badge/Project-Page-green)](https://apple-aiml-research.github.io/ml-flint/)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.29393-b31b1b)](https://arxiv.org/abs/2612.29393)
 
 We study embodied fluid intelligence, the capacity to efficiently infer and exploit the actionable structure of an
 unfamiliar environment from first-person perspective in immersive three-dimensional environments. We present Flint, a
